@@ -474,6 +474,7 @@ function applyOjisanPose(t) {
 }
 function startOjisan() {
   const b = balls[0]; if (!b) { G.obStage = 4; return; }
+  b.y = groundH(b.x, b.z) + BALL_R; // a ball force-stopped mid-air (tree, failsafe) comes down: he plays it from the ground
   G.obStage = 1; G.obT = 0; G.obLaunched = false; G.flightT = 0;
   ojisan.g.visible = true;
   const fx = CUP.x - b.x, fz = CUP.z - b.z, fd = Math.hypot(fx, fz) || 1;
@@ -1275,7 +1276,7 @@ function showResult() {
   if (n > best) storeSetS('golf_best', String(n));
   const sub = parseFloat(storeGetS('golf_sub') || 'NaN');
   if (isNaN(sub) || n > sub) submitScore(G.name, n);
-  if (n >= 1 && G.peak === 1 && !G.ojisanIn) submitHio(); // a genuine hole-in-one: record this player once
+  if (n === 1 && (G.ojisanIn || G.peak === 1)) submitHio(); // a hole-in-one records this player once, whoever sank it
 }
 function refreshBest() {
   const best = storeGetN('golf_best', 0);
