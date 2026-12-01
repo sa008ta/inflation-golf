@@ -54,9 +54,10 @@
   #shootBtn.on { display:block; }
   #shootBtn:active { transform:translateY(3px); box-shadow:0 2px 0 #2e7d32; }
   #windChip { position:fixed; top:calc(10px + env(safe-area-inset-top)); left:10px; z-index:10; display:none; align-items:center; gap:7px; background:rgba(255,255,255,0.9); border-radius:999px; padding:6px 14px 6px 9px; font-weight:900; color:#20401f; font-size:15px; box-shadow:0 2px 8px rgba(0,0,0,0.2); }
+  #quitBtn { position:fixed; top:calc(10px + env(safe-area-inset-top)); right:10px; z-index:30; display:none; background:rgba(20,40,20,0.88); color:#fff; border:none; border-radius:999px; padding:7px 14px; font-size:13px; font-weight:700; }
   #windChip.on { display:flex; }
   #windArrow { display:inline-block; font-size:19px; color:#1565c0; transition:transform 0.15s; }
-  #distChip { position:fixed; top:calc(10px + env(safe-area-inset-top)); left:56%; transform:translateX(-50%); z-index:10; display:none; background:rgba(20,40,20,0.88); color:#fff; border-radius:999px; padding:7px 15px; font-weight:900; font-size:16px; box-shadow:0 2px 8px rgba(0,0,0,0.25); white-space:nowrap; }
+  #distChip { position:fixed; top:calc(10px + env(safe-area-inset-top)); left:50%; transform:translateX(-50%); z-index:10; display:none; background:rgba(20,40,20,0.88); color:#fff; border-radius:999px; padding:7px 15px; font-weight:900; font-size:16px; box-shadow:0 2px 8px rgba(0,0,0,0.25); white-space:nowrap; }
   #distTxt { color:#ffd94d; font-size:21px; }
   #distChip.on { display:block; }
   body.flying #windChip, body.flying #distChip { top:calc(118px + env(safe-area-inset-top)); }
@@ -84,6 +85,7 @@
 </div>
 <div id="windChip"><span id="windArrow">↑</span><span id="windTxt">風 0m/s</span></div>
 <div id="distChip">ピンまで <span id="distTxt">131y</span></div>
+<button id="quitBtn">タイトルへ</button>
 <div id="powWrap">
   <div id="powNum">0</div>
   <div id="powBar"><div id="powFill"></div></div>
@@ -1203,6 +1205,7 @@ function startGame() {
   storeSetS('golf_name', $('nameIn').value);
   $('titleScr').classList.add('hidden');
   $('resultScr').classList.add('hidden');
+  $('quitBtn').style.display = 'block';
   setupCourse();
   balls.length = 0; syncBallMesh();
   trail.visible = true; trailPts = [];
@@ -1230,6 +1233,7 @@ function startGame() {
 function showTitle() {
   G.phase = 'title';
   document.body.classList.remove('flying');
+  $('quitBtn').style.display = 'none';
   $('resultScr').classList.add('hidden');
   $('titleScr').classList.remove('hidden');
   $('hud').classList.add('hidden');
@@ -1256,6 +1260,7 @@ function showResult() {
   takeSnapshot(); // one last frame for the share image, taken once here
   G.phase = 'result'; G.resultShown = true;
   document.body.classList.remove('flying');
+  $('quitBtn').style.display = 'none';
   $('hud').classList.add('hidden');
   $('windChip').classList.remove('on');
   $('distChip').classList.remove('on');
@@ -1370,6 +1375,12 @@ $('shootBtn').addEventListener('pointerleave', () => { if (G.charging) releaseSh
 $('startBtn').addEventListener('click', () => { sfx.ui(); ac(); startGame(); });
 $('retryBtn').addEventListener('click', () => { sfx.ui(); startGame(); });
 $('toTitleBtn').addEventListener('click', () => { sfx.ui(); showTitle(); });
+$('quitBtn').addEventListener('click', () => {
+  sfx.ui();
+  balls.length = 0; syncBallMesh();
+  G.obStage = 0; G.obEvent = false; G.charging = false; ojisan.g.visible = false;
+  showTitle();
+});
 $('shareBtn').addEventListener('click', () => { doShare(); });
 $('rankBtn').addEventListener('click', () => { sfx.ui(); G.name = cleanName($('nameIn').value || 'NONAME', 'NONAME') || 'NONAME'; loadRanking(); });
 addEventListener('keydown', e => {
