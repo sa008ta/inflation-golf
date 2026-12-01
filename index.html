@@ -1,0 +1,1521 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>インフレゴルフ</title>
+<meta property="og:title" content="インフレゴルフ">
+<meta property="og:description" content="方向・高さ・威力を決めて打つだけ。空中のゲートを通るとボールが増える。カップに何個入るか勝負。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sa008ta.github.io/inflation-golf/">
+<meta property="og:image" content="https://sa008ta.github.io/inflation-golf/cover.png">
+<meta name="twitter:card" content="summary_large_image">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+  input, textarea { user-select:text; -webkit-user-select:text; }
+  html, body { width:100%; height:100%; overflow:hidden; background:#79a6d2; font-family:"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif; touch-action:none; overscroll-behavior:none; }
+  #gl { position:fixed; inset:0; width:100%; height:100%; display:block; }
+  #tapLayer { position:fixed; inset:0; z-index:5; }
+  .panel { position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:20; background:rgba(10,25,15,0.45); }
+  .card { background:#fffdf5; border-radius:20px; padding:22px 22px 18px; width:min(92vw,380px); max-height:92vh; overflow-y:auto; text-align:center; box-shadow:0 10px 40px rgba(0,0,0,0.35); border:3px solid #2e7d32; }
+  .card h1 { font-size:26px; color:#2e7d32; letter-spacing:0; white-space:nowrap; }
+  .card h1 .big { font-size:30px; }
+  .sub { color:#5a6b5a; font-size:13px; margin:4px 0 12px; }
+  .nameRow { margin:10px 0; }
+  .nameRow input { font-size:17px; padding:8px 10px; border:2px solid #a5c8a5; border-radius:10px; width:75%; text-align:center; font-family:inherit; }
+  .btn { display:block; width:100%; margin:9px 0; padding:13px; font-size:18px; font-weight:900; border:none; border-radius:999px; cursor:pointer; font-family:inherit; }
+  .btn.main { background:#43a047; color:#fff; box-shadow:0 4px 0 #2e7d32; }
+  .btn.sub2 { background:#e8f3e8; color:#2e7d32; box-shadow:0 4px 0 #b9d8b9; }
+  .btn.share { background:#14171a; color:#fff; box-shadow:0 4px 0 #000; }
+  .bestLine { color:#8a6d1a; font-weight:900; font-size:14px; min-height:20px; }
+  #rankList { text-align:left; font-size:14px; margin-top:6px; }
+  #rankList .rrow { display:flex; justify-content:space-between; padding:3px 8px; border-bottom:1px dashed #cfe3cf; }
+  #rankList .rrow.me { background:#fff3b0; border-radius:6px; font-weight:900; }
+  .hidden { display:none !important; }
+  #hud { position:fixed; top:calc(10px + env(safe-area-inset-top)); left:10px; z-index:10; pointer-events:none; }
+  .hudBox { background:rgba(255,255,255,0.88); border-radius:12px; padding:6px 12px; margin-bottom:6px; font-weight:900; color:#20401f; font-size:15px; box-shadow:0 2px 8px rgba(0,0,0,0.2); }
+  .hudBox .num { color:#c62828; font-size:19px; }
+  #clubBar { position:fixed; bottom:calc(8px + env(safe-area-inset-bottom)); left:32px; z-index:10; display:none; flex-direction:column; align-items:flex-start; gap:5px; }
+  #clubBar.on { display:flex; }
+  #clubBtns { display:flex; flex-wrap:wrap; width:252px; gap:10px; justify-content:flex-start; }
+  .clubBtn { width:74px; height:74px; flex:none; border-radius:50%; display:flex; align-items:center; justify-content:center; text-align:center; border:2px solid #2e7d32; background:rgba(255,255,255,0.9); color:#20401f; font-family:inherit; font-weight:900; font-size:10.5px; letter-spacing:-0.3px; line-height:1.2; padding:2px; cursor:pointer; white-space:nowrap; }
+  .clubBtn.long { font-size:9px; }
+  .clubBtn:nth-child(4) { margin-left:42px; }
+  .clubBtn.sel { background:#43a047; color:#fff; }
+  #clubInfo { position:fixed; bottom:calc(178px + env(safe-area-inset-bottom)); left:32px; background:rgba(20,40,20,0.8); color:#ffd94d; font-weight:900; font-size:15px; padding:7px 18px; border-radius:999px; white-space:nowrap; z-index:10; }
+  #powWrap { position:fixed; left:12px; top:50%; transform:translateY(-50%); z-index:10; display:none; flex-direction:column; align-items:center; gap:6px; }
+  #powWrap.on { display:flex; }
+  #powNum { background:rgba(20,40,20,0.82); color:#fff; font-weight:900; font-size:17px; padding:2px 10px; border-radius:8px; min-width:52px; text-align:center; }
+  #powBar { width:30px; height:190px; background:rgba(255,255,255,0.85); border:3px solid #2e7d32; border-radius:999px; position:relative; overflow:hidden; }
+  #powFill { position:absolute; left:0; right:0; bottom:0; height:0%; background:linear-gradient(to top, #43a047, #ffd94d 55%, #ef5350); }
+  #powLabel { color:#fff; font-weight:900; font-size:12px; text-shadow:0 1px 3px rgba(0,0,0,0.6); }
+  #shootBtn { position:fixed; right:18px; bottom:calc(24px + env(safe-area-inset-bottom)); z-index:11; width:92px; height:92px; border-radius:50%; border:4px solid #2e7d32; background:#43a047; color:#fff; font-family:inherit; font-weight:900; font-size:24px; display:none; box-shadow:0 5px 0 #2e7d32; cursor:pointer; touch-action:none; }
+  #shootBtn.on { display:block; }
+  #shootBtn:active { transform:translateY(3px); box-shadow:0 2px 0 #2e7d32; }
+  #windChip { position:fixed; top:calc(10px + env(safe-area-inset-top)); left:10px; z-index:10; display:none; align-items:center; gap:7px; background:rgba(255,255,255,0.9); border-radius:999px; padding:6px 14px 6px 9px; font-weight:900; color:#20401f; font-size:15px; box-shadow:0 2px 8px rgba(0,0,0,0.2); }
+  #windChip.on { display:flex; }
+  #windArrow { display:inline-block; font-size:19px; color:#1565c0; transition:transform 0.15s; }
+  #distChip { position:fixed; top:calc(10px + env(safe-area-inset-top)); left:56%; transform:translateX(-50%); z-index:10; display:none; background:rgba(20,40,20,0.88); color:#fff; border-radius:999px; padding:7px 15px; font-weight:900; font-size:16px; box-shadow:0 2px 8px rgba(0,0,0,0.25); white-space:nowrap; }
+  #distTxt { color:#ffd94d; font-size:21px; }
+  #distChip.on { display:block; }
+  body.flying #windChip, body.flying #distChip { top:calc(118px + env(safe-area-inset-top)); }
+  .pop { position:fixed; z-index:15; font-weight:900; pointer-events:none; text-shadow:0 2px 0 rgba(0,0,0,0.35); transform:translate(-50%,-50%); animation:popup 0.9s ease-out forwards; white-space:nowrap; }
+  @keyframes popup { 0% { opacity:0; margin-top:8px; } 15% { opacity:1; } 100% { opacity:0; margin-top:-34px; } }
+  #resScore { font-size:52px; color:#c62828; font-weight:900; line-height:1.1; }
+  #resTitle { font-size:20px; font-weight:900; color:#20401f; margin-bottom:2px; }
+  .rrow2 { display:flex; justify-content:space-between; font-size:15px; padding:5px 10px; border-bottom:1px dashed #cfe3cf; color:#33475b; }
+  .rrow2 b { color:#20401f; }
+</style>
+<script type="importmap">{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="tapLayer"></div>
+
+<div id="hud" class="hidden">
+  <div class="hudBox">ボール <span class="num" id="hudBalls">1</span>個</div>
+  <div class="hudBox">カップイン <span class="num" id="hudIn">0</span>個</div>
+</div>
+
+<div id="clubBar">
+  <div id="clubBtns"></div>
+  <div id="clubInfo"></div>
+</div>
+<div id="windChip"><span id="windArrow">↑</span><span id="windTxt">風 0m/s</span></div>
+<div id="distChip">ピンまで <span id="distTxt">131y</span></div>
+<div id="powWrap">
+  <div id="powNum">0</div>
+  <div id="powBar"><div id="powFill"></div></div>
+  <div id="powLabel">威力</div>
+</div>
+<button id="shootBtn">打つ</button>
+
+<div id="titleScr" class="panel">
+  <div class="card">
+    <h1>⛳ <span class="big">インフレゴルフ</span></h1>
+    <div class="nameRow"><input id="nameIn" maxlength="10" placeholder="名前"></div>
+    <button class="btn main" id="startBtn">スタート</button>
+    <button class="btn sub2" id="rankBtn">ランキング</button>
+    <div class="bestLine" id="bestLine"></div>
+    <div id="rankList" class="hidden"></div>
+  </div>
+</div>
+
+<div id="resultScr" class="panel hidden">
+  <div class="card">
+    <div id="resTitle">結果</div>
+    <div id="resScore">0個</div>
+    <div id="resRows"></div>
+    <button class="btn main" id="retryBtn">もう一回</button>
+    <button class="btn share" id="shareBtn">共有</button>
+    <button class="btn sub2" id="toTitleBtn">タイトルへ</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+const $ = id => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+/* ---------- storage (never bare localStorage) ---------- */
+function storeGetS(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function storeSetS(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function storeGetN(k, d) { const v = storeGetS(k); const n = v === null ? NaN : parseFloat(v); return isNaN(n) ? d : n; }
+function playerId() {
+  let id = storeGetS('golf_pid');
+  if (!id) { id = 'p' + Math.random().toString(36).slice(2, 10); storeSetS('golf_pid', id); }
+  return id;
+}
+
+/* ---------- NG word filter ---------- */
+const NG_WORDS = [
+  'ちんこ', 'チンコ', 'ちんぽ', 'チンポ', 'ちんちん', 'チンチン', 'ちんかす', 'まんこ', 'マンコ', 'おまんこ', 'まんかす',
+  'きんたま', 'キンタマ', '金玉', 'たまきん', 'くりとりす', 'クリトリス', '陰核', 'いんかく',
+  'ペニス', 'ぺにす', '陰茎', 'いんけい', '膣', '肛門', 'こうもん', 'アナル', 'あなる',
+  'セックス', 'せっくす', 'エロ', 'えろ', 'オナニー', 'おなにー', '自慰', '射精', 'しゃせい', '精液', 'せいえき', '精子',
+  'フェラ', 'ふぇら', 'パイズリ', 'ぱいずり', '手コキ', 'てこき', '中出し', 'なかだし', '潮吹き', 'しおふき',
+  '勃起', 'ぼっき', '淫乱', 'いんらん', '淫', '変態', 'へんたい', '痴漢', 'ちかん', 'レイプ', 'れいぷ', '強姦', 'ごうかん',
+  'ロリ', 'ろり', 'ショタ', 'しょた', 'ふたなり', '風俗', 'ふうぞく', 'ソープランド', 'そーぷ', '愛液', 'あいえき',
+  '巨乳', 'きょにゅう', 'おっぱい', 'オッパイ', '乳首', 'ちくび', '処女', 'しょじょ', '童貞', 'どうてい',
+  'ヤリマン', 'やりまん', 'ビッチ', 'びっち', '売春', 'ばいしゅん', '援交', 'えんこう', 'パパ活', 'ぱぱかつ',
+  'うんこ', 'ウンコ', 'くそったれ', 'クソッタレ', '死ね', 'しね',
+  'fuck', 'shit', 'dick', 'cock', 'pussy', 'bitch', 'porn', 'sex', 'anal', 'cum', 'tits', 'boobs', 'penis', 'vagina', 'hentai', 'whore', 'slut', 'nigger'
+];
+function ngNorm(s) {
+  return (s || '').toLowerCase()
+    .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
+    .replace(/[\s　・._\-ー]/g, '');
+}
+const NG_NORM = NG_WORDS.map(ngNorm);
+function hasNG(s) { const n = ngNorm(s); return NG_NORM.some(w => w && n.includes(w)); }
+function cleanName(s, fallback) {
+  s = (s || '').trim();
+  if (!s || !hasNG(s)) return s;
+  let out = s;
+  for (const w of NG_WORDS) out = out.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '＊'.repeat(Math.max(2, w.length)));
+  return hasNG(out) ? fallback : out;
+}
+const sanitizeName = cleanName;
+
+/* ---------- ranking (Google Forms + Sheets) ---------- */
+const RANK_FORM = '1FAIpQLScASaGY_UZrMDHeJKNmhhHqvfqQixZl8vKMj-m1kMX546yuUg';
+const RANK_ENT = { name: 'entry.129851926', score: 'entry.1773283709', pid: 'entry.967647644', date: 'entry.516432420' };
+const RANK_SHEET = '1K44iGEMCudgI2Sd88J3eKD_UpA5qBc7UtKQy1XhVHIA';
+function formPost(url, data) {
+  try {
+    fetch(url, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: data.toString() }).catch(() => {});
+  } catch (e) {}
+}
+function submitScore(name, score) {
+  if (RANK_FORM.indexOf('TBD') === 0) return;
+  const data = new URLSearchParams();
+  data.append(RANK_ENT.name, name);
+  data.append(RANK_ENT.score, String(score));
+  data.append(RANK_ENT.pid, playerId());
+  data.append(RANK_ENT.date, new Date().toISOString().slice(0, 10));
+  formPost('https://docs.google.com/forms/d/e/' + RANK_FORM + '/formResponse', data);
+  storeSetS('golf_sub', String(score));
+}
+// hole-in-one achievers are recorded as score -1 rows (never a ranking score);
+// the ranking counts the distinct pids carrying one
+let hioPlayers = 0;
+function submitHio() {
+  if (RANK_FORM.indexOf('TBD') === 0) return;
+  if (storeGetS('golf_hio')) return;
+  storeSetS('golf_hio', '1');
+  const data = new URLSearchParams();
+  data.append(RANK_ENT.name, G.name);
+  data.append(RANK_ENT.score, '-1');
+  data.append(RANK_ENT.pid, playerId());
+  data.append(RANK_ENT.date, new Date().toISOString().slice(0, 10));
+  formPost('https://docs.google.com/forms/d/e/' + RANK_FORM + '/formResponse', data);
+}
+async function fetchRanking() {
+  if (RANK_SHEET.indexOf('TBD') === 0) return [];
+  try {
+    const url = 'https://docs.google.com/spreadsheets/d/' + RANK_SHEET + '/gviz/tq?tqx=out:json&nocache=' + Date.now();
+    const txt = await (await fetch(url)).text();
+    const json = JSON.parse(txt.substring(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+    const best = new Map();
+    const hio = new Set();
+    for (const r of (json.table.rows || [])) {
+      const c = r.c || [];
+      const name = c[1] && c[1].v != null ? String(c[1].v) : 'NONAME';
+      const score = c[2] && c[2].v != null ? parseFloat(c[2].v) : NaN;
+      const pid = c[3] && c[3].v != null ? String(c[3].v) : '';
+      if (!pid || pid === 'pid' || isNaN(score)) continue;
+      if (score === -1) { hio.add(pid); continue; } // hole-in-one achiever marker, not a score
+      if (score < 0) continue;
+      if (!best.has(pid) || score > best.get(pid).score) best.set(pid, { name, score });
+    }
+    hioPlayers = hio.size;
+    return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 20);
+  } catch (e) { return []; }
+}
+
+/* ---------- audio ---------- */
+let AC = null;
+function ac() { if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} } if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+let sfxGate = {};
+function beep(freq, dur, type, vol, when, slideTo) {
+  const a = ac(); if (!a) return;
+  const t = a.currentTime + (when || 0);
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(vol || 0.15, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function noiseBurst(dur, vol, freq) {
+  const a = ac(); if (!a) return;
+  const len = Math.floor(a.sampleRate * dur);
+  const buf = a.createBuffer(1, len, a.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = a.createBufferSource(); src.buffer = buf;
+  const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 1200;
+  const g = a.createGain(); g.gain.value = vol || 0.2;
+  src.connect(f); f.connect(g); g.connect(a.destination); src.start();
+}
+function gate(key, ms) { const n = performance.now(); if (sfxGate[key] && n - sfxGate[key] < ms) return false; sfxGate[key] = n; return true; }
+const sfx = {
+  ui() { beep(660, 0.07, 'triangle', 0.12); },
+  lock() { beep(880, 0.06, 'triangle', 0.14); beep(1320, 0.08, 'triangle', 0.1, 0.05); },
+  swing() { noiseBurst(0.22, 0.16, 900); },
+  hit() { beep(180, 0.08, 'square', 0.2); noiseBurst(0.05, 0.2, 2400); },
+  gate() { if (gate('gate', 90)) { beep(1046, 0.09, 'sine', 0.14); beep(1568, 0.12, 'sine', 0.12, 0.06); } },
+  cup() { if (gate('cup', 120)) { beep(784, 0.1, 'triangle', 0.16); beep(1046, 0.1, 'triangle', 0.16, 0.08); beep(1568, 0.18, 'triangle', 0.14, 0.16); } },
+  fanfare() { [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.16, 'triangle', 0.14, i * 0.11)); },
+};
+
+/* ---------- three setup ---------- */
+const canvas = $('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = false;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x79a6d2);
+scene.fog = new THREE.Fog(0x79a6d2, 90, 240);
+const camera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.1, 500);
+camera.position.set(0, 2.3, 8.5);
+const sun = new THREE.DirectionalLight(0xfff2d8, 1.6); sun.position.set(30, 50, 20); scene.add(sun);
+scene.add(new THREE.AmbientLight(0xcfe4ff, 0.75));
+const M = (c, r) => new THREE.MeshStandardMaterial({ color: c, roughness: r == null ? 0.9 : r });
+function box(w, h, d, c) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(c)); return m; }
+function sph(r, c) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 12), M(c)); return m; }
+function cyl(rt, rb, h, c, seg) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 12), M(c)); return m; }
+function at(obj, x, y, z) { obj.position.set(x, y, z); return obj; }
+
+/* ---------- course (randomized every round) ---------- */
+const CUP = { x: 0, z: -120, y: 0 };
+const GREEN_R = 11;
+const terrainMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+const terrainGeo = new THREE.PlaneGeometry(300, 340, 100, 112);
+terrainGeo.rotateX(-Math.PI / 2);
+const terrain = new THREE.Mesh(terrainGeo, terrainMat);
+terrain.position.set(0, 0, -115);
+scene.add(terrain);
+const teeBox = at(new THREE.Mesh(new THREE.PlaneGeometry(10, 8), M(0x6ab264)), 0, 0.005, 2);
+teeBox.rotation.x = -Math.PI / 2; scene.add(teeBox);
+function plateau(d, r0, r1) {
+  if (d <= r0) return 1;
+  if (d >= r1) return 0;
+  const t = (r1 - d) / (r1 - r0);
+  return t * t * (3 - 2 * t);
+}
+function groundH(x, z) {
+  const c = G.course;
+  let h = c.teeH * plateau(Math.hypot(x, z), 7, 34);
+  h += c.cupH * plateau(Math.hypot(x - CUP.x, z - CUP.z), 13, 42);
+  const mask = (1 - plateau(Math.hypot(x, z), 10, 38)) * (1 - plateau(Math.hypot(x - CUP.x, z - CUP.z), 16, 46));
+  h += 0.6 * Math.sin(z * 0.045 + 1.7) * Math.cos(x * 0.05) * mask;
+  return h;
+}
+function buildTerrain() {
+  const pos = terrainGeo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const cBase = new THREE.Color(0x4d9247), cFair = new THREE.Color(0x5da557), tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i) - 115;
+    pos.setY(i, groundH(x, z));
+    // distance to the tee->cup segment = fairway corridor
+    const dx = CUP.x, dz = CUP.z;
+    const L2 = dx * dx + dz * dz;
+    let t = L2 ? ((x * dx) + (z * dz)) / L2 : 0;
+    t = clamp(t, 0, 1);
+    const px = dx * t, pz = dz * t;
+    const dSeg = Math.hypot(x - px, z - pz);
+    tmp.copy(dSeg < 12.5 ? cFair : cBase);
+    colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
+  }
+  terrainGeo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  pos.needsUpdate = true;
+  terrainGeo.computeVertexNormals();
+}
+const greenMesh = at(new THREE.Mesh(new THREE.CircleGeometry(GREEN_R, 36), M(0x7cc474)), CUP.x, 0.01, CUP.z);
+greenMesh.rotation.x = -Math.PI / 2; scene.add(greenMesh);
+const fringe = at(new THREE.Mesh(new THREE.RingGeometry(GREEN_R, GREEN_R + 2.2, 36), M(0x66b45e)), CUP.x, 0.008, CUP.z);
+fringe.rotation.x = -Math.PI / 2; scene.add(fringe);
+// cup hole + flag
+const cupHole = at(new THREE.Mesh(new THREE.CircleGeometry(0.38, 20), new THREE.MeshBasicMaterial({ color: 0x101408 })), CUP.x, 0.02, CUP.z);
+cupHole.rotation.x = -Math.PI / 2; scene.add(cupHole);
+const flagG = new THREE.Group();
+const pole = cyl(0.035, 0.035, 2.6, 0xf2f2f2); pole.position.y = 1.3; flagG.add(pole);
+const flagShape = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(1.05, -0.26), new THREE.Vector2(0, -0.52)]);
+const flagMesh = new THREE.Mesh(new THREE.ShapeGeometry(flagShape), new THREE.MeshBasicMaterial({ color: 0xe53935, side: THREE.DoubleSide }));
+flagMesh.position.y = 2.55; flagG.add(flagMesh);
+flagG.position.set(CUP.x, 0, CUP.z); scene.add(flagG);
+// trees along both sides
+const treesArr = [];
+function tree(x, z, s) {
+  const g = new THREE.Group();
+  const trunk = cyl(0.22 * s, 0.3 * s, 1.6 * s, 0x7a5230); trunk.position.y = 0.8 * s; g.add(trunk);
+  const c1 = sph(1.5 * s, 0x3d7a37); c1.position.y = 2.6 * s; g.add(c1);
+  const c2 = sph(1.05 * s, 0x478c41); c2.position.set(0.8 * s, 3.3 * s, 0.3 * s); g.add(c2);
+  const c3 = sph(0.9 * s, 0x35702f); c3.position.set(-0.8 * s, 3.1 * s, -0.3 * s); g.add(c3);
+  g.position.set(x, 0, z); g.userData.x = x; g.userData.z = z; g.userData.s = s; scene.add(g); treesArr.push(g);
+}
+for (let i = 0; i < 16; i++) {
+  const z = -8 - i * 8.5 + rand(-2, 2);
+  tree(-16.5 + rand(-2.5, 0), z, rand(0.9, 1.5));
+  tree(16.5 + rand(0, 2.5), z - 4, rand(0.9, 1.5));
+}
+tree(-9, -128, 1.6); tree(10, -131, 1.4); tree(-13, -112, 1.2); tree(14, -116, 1.3);
+// clouds
+for (let i = 0; i < 7; i++) {
+  const cl = new THREE.Group();
+  const cm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+  for (let j = 0; j < 3; j++) { const s = new THREE.Mesh(new THREE.SphereGeometry(rand(2, 3.6), 10, 8), cm); s.position.set(j * 2.6 - 2.6, rand(-0.4, 0.4), 0); s.scale.y = 0.55; cl.add(s); }
+  cl.position.set(rand(-70, 70), rand(26, 40), rand(-160, -30));
+  scene.add(cl);
+}
+
+/* ---------- golfer (Turkish-vendor standard: costume + face + prop) ---------- */
+function limb(r, len, c) {
+  const g = new THREE.Group();
+  const m = cyl(r, r * 0.85, len, c); m.position.y = -len / 2; g.add(m);
+  return g;
+}
+function buildGolfer() {
+  const g = new THREE.Group();
+  const SKIN = 0xf2c49b, POLO = 0x1565c0, POLO2 = 0xffffff, PANTS = 0xf0ead8, CAP = 0xd32f2f;
+  // legs + shoes
+  const legL = limb(0.085, 0.78, PANTS); legL.position.set(-0.13, 0.82, 0); g.add(legL);
+  const legR = limb(0.085, 0.78, PANTS); legR.position.set(0.13, 0.82, 0); g.add(legR);
+  for (const sx of [-0.13, 0.13]) { const sh = at(box(0.13, 0.09, 0.3, 0xffffff), sx, 0.045, -0.04); g.add(sh); const toe = at(box(0.13, 0.05, 0.08, CAP), sx, 0.03, -0.2); g.add(toe); }
+  // torso: polo with white chest stripe + collar + belt
+  const torso = new THREE.Group(); torso.position.y = 0.82; g.add(torso);
+  const chest = at(box(0.46, 0.52, 0.26, POLO), 0, 0.28, 0); torso.add(chest);
+  const stripe = at(box(0.47, 0.1, 0.27, POLO2), 0, 0.4, 0); torso.add(stripe);
+  const collar = at(box(0.24, 0.07, 0.1, POLO2), 0, 0.56, -0.06); torso.add(collar);
+  const belt = at(box(0.47, 0.07, 0.27, 0x5d4037), 0, 0.0, 0); torso.add(belt);
+  // head: face + cap with brim
+  const headG = new THREE.Group(); headG.position.y = 1.48; g.add(headG);
+  const head = sph(0.155, SKIN); head.position.y = 0.1; headG.add(head);
+  const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.165, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), M(CAP));
+  capTop.position.y = 0.14; headG.add(capTop);
+  const brim = at(box(0.24, 0.03, 0.17, CAP), 0, 0.17, -0.19); headG.add(brim);
+  const eyeM = new THREE.MeshBasicMaterial({ color: 0x222222 });
+  for (const ex of [-0.055, 0.055]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.016, 8, 8), eyeM); e.position.set(ex, 0.1, -0.145); headG.add(e); }
+  for (const ex of [-0.055, 0.055]) { const ch = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 8), new THREE.MeshBasicMaterial({ color: 0xf6a08c, transparent: true, opacity: 0.8 })); ch.position.set(ex * 1.9, 0.045, -0.128); headG.add(ch); }
+  const mouth = at(box(0.05, 0.012, 0.01, 0x8a5a3b), 0, 0.015, -0.15); headG.add(mouth);
+  // arms + club hang from a shoulder group so the whole triangle can turn
+  // as one piece, the way a real swing is a body rotation, not an arm flap
+  const swingG = new THREE.Group(); swingG.position.set(0, 1.34, -0.04); g.add(swingG);
+  const armL = new THREE.Group(); armL.position.set(-0.27, -0.02, 0); swingG.add(armL);
+  const upL = limb(0.065, 0.3, POLO); armL.add(upL);
+  const foL = new THREE.Group(); foL.position.y = -0.3; armL.add(foL);
+  const fmL = limb(0.05, 0.3, SKIN); foL.add(fmL);
+  const armR = new THREE.Group(); armR.position.set(0.27, -0.02, 0); swingG.add(armR);
+  const upR = limb(0.065, 0.3, POLO); armR.add(upR);
+  const foR = new THREE.Group(); foR.position.y = -0.3; armR.add(foR);
+  const fmR = limb(0.05, 0.3, SKIN); foR.add(fmR);
+  // club: parented to the right forearm so the grip stays in the hands
+  // through the whole swing instead of drifting through the body
+  const club = new THREE.Group();
+  const shaft = cyl(0.016, 0.016, 1.05, 0x9e9e9e); shaft.position.y = -0.52; club.add(shaft);
+  const clubHead = at(box(0.07, 0.09, 0.16, 0x37474f), 0, -1.06, -0.04); club.add(clubHead);
+  const grip = cyl(0.024, 0.024, 0.22, 0x222222); grip.position.y = -0.08; club.add(grip);
+  club.position.set(-0.02, -0.30, 0); club.rotation.x = -0.65; foR.add(club);
+  // stance: face -z (toward the hole), arms down to the club
+  armL.rotation.set(0.85, 0, 0.25); foL.rotation.x = 0.35;
+  armR.rotation.set(0.95, 0, -0.35); foR.rotation.x = 0.2;
+  g.rotation.y = 0;
+  return { g, armL, armR, foL, foR, club, headG, swingG, torso };
+}
+const golfer = buildGolfer();
+golfer.g.position.set(-1.02, 0, 0.47); // beside the ball, feet parallel to the target line — placed so the club head actually meets the ball (probe-verified)
+golfer.g.rotation.y = -Math.PI / 2;    // chest facing +x, target on his left
+
+/* ---------- ojisan: the old master who appears when a ball goes way OB ---------- */
+function buildOjisan() {
+  const g = new THREE.Group();
+  const shad = new THREE.Mesh(new THREE.CircleGeometry(0.55, 20), new THREE.MeshBasicMaterial({ color: 0x1a2b1a, transparent: true, opacity: 0.32, depthWrite: false }));
+  shad.rotation.x = -Math.PI / 2; shad.position.y = 0.02; g.add(shad); // contact shadow: without it he reads as floating
+  const SKIN = 0xe8b98d, POLO = 0xf5eeda, PANTS = 0x6d4c41, GREY = 0xbdbdbd;
+  const legL = limb(0.088, 0.8, PANTS); legL.position.set(-0.13, 0.84, 0); g.add(legL);
+  const legR = limb(0.088, 0.8, PANTS); legR.position.set(0.13, 0.84, 0); g.add(legR);
+  for (const sx of [-0.13, 0.13]) { const sh = at(box(0.14, 0.09, 0.3, 0x37474f), sx, 0.045, -0.04); g.add(sh); }
+  const torso = new THREE.Group(); torso.position.y = 0.84; g.add(torso);
+  const chest = at(box(0.5, 0.54, 0.3, POLO), 0, 0.29, 0); torso.add(chest);
+  const belly = sph(0.21, POLO); belly.position.set(0, 0.12, -0.08); belly.scale.set(1.05, 0.85, 0.75); torso.add(belly);
+  const collar = at(box(0.26, 0.07, 0.12, 0x8d6e63), 0, 0.58, -0.07); torso.add(collar);
+  const belt = at(box(0.51, 0.07, 0.31, 0x4e342e), 0, 0.01, 0); torso.add(belt);
+  const headG = new THREE.Group(); headG.position.y = 1.52; g.add(headG);
+  const head = sph(0.16, SKIN); head.position.y = 0.1; headG.add(head);
+  const hair = sph(0.168, GREY); hair.position.set(0, 0.115, 0.055); hair.scale.set(1, 0.92, 1); headG.add(hair); // grey at the back and sides
+  const mo = at(box(0.13, 0.035, 0.03, GREY), 0, 0.015, -0.155); headG.add(mo); // moustache
+  for (const ex of [-0.062, 0.062]) { const rim = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.008, 8, 18), M(0x263238)); rim.position.set(ex, 0.09, -0.148); headG.add(rim); }
+  const bridge = at(box(0.05, 0.014, 0.014, 0x263238), 0, 0.095, -0.15); headG.add(bridge);
+  for (const bx of [-0.08, 0.08]) { const brow = at(box(0.1, 0.03, 0.03, GREY), bx, 0.155, -0.135); brow.rotation.z = bx > 0 ? -0.15 : 0.15; headG.add(brow); }
+  // arms + club: the same shoulder rig as the player's, so his swing can
+  // be driven by the same studied keyframes
+  const swingG = new THREE.Group(); swingG.position.set(0, 1.38, -0.04); g.add(swingG);
+  const armL = new THREE.Group(); armL.position.set(-0.28, -0.02, 0); swingG.add(armL);
+  armL.add(limb(0.068, 0.3, POLO));
+  const foL = new THREE.Group(); foL.position.y = -0.3; armL.add(foL);
+  foL.add(limb(0.05, 0.3, SKIN));
+  const armR = new THREE.Group(); armR.position.set(0.28, -0.02, 0); swingG.add(armR);
+  armR.add(limb(0.068, 0.3, POLO));
+  const foR = new THREE.Group(); foR.position.y = -0.3; armR.add(foR);
+  foR.add(limb(0.05, 0.3, SKIN));
+  const club = new THREE.Group();
+  const shaft = cyl(0.016, 0.016, 1.05, 0x9e9e9e); shaft.position.y = -0.52; club.add(shaft);
+  const clubHead = at(box(0.07, 0.09, 0.16, 0x37474f), 0, -1.06, -0.04); club.add(clubHead);
+  const grip = cyl(0.024, 0.024, 0.22, 0x222222); grip.position.y = -0.08; club.add(grip);
+  club.position.set(-0.02, -0.30, 0); club.rotation.x = -0.65; foR.add(club);
+  armL.rotation.set(0.85, 0, 0.25); foL.rotation.x = 0.35;
+  armR.rotation.set(0.95, 0, -0.35); foR.rotation.x = 0.2;
+  return { g, armL, armR, foL, foR, club, clubHead, headG, swingG, torso };
+}
+const ojisan = buildOjisan();
+ojisan.g.visible = false;
+scene.add(ojisan.g);
+// his swing is the player's swing: the same keyframes studied from real
+// footage, applied to the same rig — only the base yaw differs
+function applyOjisanPose(t) {
+  const sw = ojisan;
+  const p = swingPoseAt(Math.min(t, 1.55));
+  sw.swingG.rotation.y = p.turn;
+  sw.torso.rotation.y = p.turn * 0.7;
+  sw.g.rotation.y = (G.obYaw || 0) - Math.PI / 2 + p.body;
+  sw.armL.rotation.x = p.armX;
+  sw.armR.rotation.x = p.armX;
+  sw.foL.rotation.x = p.foX;
+  sw.foR.rotation.x = p.foX;
+  sw.club.rotation.x = p.clubX - p.armX - p.foX;
+  sw.club.rotation.y = p.clubY || 0;
+  sw.headG.rotation.y = -p.turn * 0.35 + p.head;
+}
+function startOjisan() {
+  const b = balls[0]; if (!b) { G.obStage = 4; return; }
+  G.obStage = 1; G.obT = 0; G.obLaunched = false; G.flightT = 0;
+  ojisan.g.visible = true;
+  const fx = CUP.x - b.x, fz = CUP.z - b.z, fd = Math.hypot(fx, fz) || 1;
+  const ux = fx / fd, uz = fz / fd; // toward the cup
+  const yawF = Math.atan2(-ux, -uz); // the yaw that would face him at the cup
+  G.obYaw = yawF;
+  // stance: the player's verified address offset, rotated onto the cup line —
+  // he stands beside the ball, side-on, target on his left
+  const c = Math.cos(yawF), s = Math.sin(yawF);
+  G.obTo = { x: b.x + (-1.02 * c + 0.47 * s), z: b.z + (1.02 * s + 0.47 * c) };
+  G.obFrom = { x: G.obTo.x - ux * 6, z: G.obTo.z - uz * 6 };
+  applyOjisanPose(0);
+  ojisan.g.position.set(G.obFrom.x, groundH(G.obFrom.x, G.obFrom.z) - 0.02, G.obFrom.z);
+  ojisan.g.rotation.y = yawF; // face the ball while he walks in; the swing pose takes over at address
+}
+function launchOjisanBall(b) {
+  // he lands it on the green, short of the cup, and lets it roll in
+  const dx = b.x - CUP.x, dz = b.z - CUP.z, d = Math.hypot(dx, dz) || 1;
+  const lx = CUP.x + (dx / d) * 4.5, lz = CUP.z + (dz / d) * 4.5;
+  const dist = Math.hypot(lx - b.x, lz - b.z);
+  const T = Math.min(2.4, Math.max(1.3, dist / 26));
+  b.ob = true; b.state = 'fly'; b.sinkT = 0;
+  b.vx = (lx - b.x) / T; b.vz = (lz - b.z) / T;
+  b.vy = (CUP.y + BALL_R - b.y) / T + 4.9 * T; // true projectile onto the green at t=T
+  b.px = b.x; b.pz = b.z;
+  if (sfx.swing) sfx.swing();
+}
+function stepOjisan(dt) {
+  const b = balls[0]; if (!b) { G.obStage = 4; return; }
+  G.obT += dt;
+  if (G.obStage === 1) {
+    const k = Math.min(1, G.obT / 1.1), e = k * k * (3 - 2 * k);
+    const x = G.obFrom.x + (G.obTo.x - G.obFrom.x) * e, z = G.obFrom.z + (G.obTo.z - G.obFrom.z) * e;
+    ojisan.g.position.set(x, groundH(x, z) - 0.02, z);
+    if (k >= 1) { G.obStage = 2; G.obT = 0; applyOjisanPose(0); }
+  } else if (G.obStage === 2) {
+    applyOjisanPose(G.obT);
+    if (G.obT >= 1.0 && !G.obLaunched) { G.obLaunched = true; launchOjisanBall(b); } // the P7 impact key
+    if (G.obT >= 1.9) { G.obStage = 3; }
+  }
+}
+// tee + ball on tee
+const teePeg = at(cyl(0.02, 0.03, 0.12, 0xffffff), 0, 0.06, 0); scene.add(teePeg);
+
+/* ---------- gates ---------- */
+const GATE_DEFS = [
+  { t: 0.21, lat: 0, h: 6, type: 'add', v: 10, label: '+10', color: 0x42a5f5 },
+  { t: 0.375, lat: 0, h: 6, type: 'mul', v: 2, label: '×2', color: 0x66bb6a },
+  { t: 0.583, lat: 7, h: 17, type: 'mul', v: 10, label: '×10', color: 0xab47bc },
+  { t: 0.5, lat: 5, h: 16, type: 'add', v: 30, label: '+30', color: 0x42a5f5 },
+  { t: 0.5, lat: 0, h: 4, type: 'mul', v: 3, label: '×3', color: 0xffa726 },
+  { t: 0.733, lat: -5, h: 8, type: 'mul', v: 5, label: '×5', color: 0xef5350 },
+  { t: 0.82, lat: 7, h: 11, type: 'add', v: 10, label: '+10', color: 0x42a5f5 },
+  { t: 0.583, lat: -4, h: 9, type: 'mul', v: 2, label: '×2', color: 0x66bb6a },
+  { t: 0.45, lat: -6, h: 9, type: 'add', v: 30, label: '+30', color: 0x42a5f5 },
+  { t: 0.55, lat: 5, h: 17, type: 'mul', v: 5, label: '×5', color: 0xef5350 },
+  { t: 0.833, lat: -5, h: 6, type: 'add', v: 50, label: '+50', color: 0x42a5f5 },
+];
+function labelSprite(text, color) {
+  const cv = document.createElement('canvas'); cv.width = 256; cv.height = 128;
+  const cx = cv.getContext('2d');
+  cx.font = '900 64px "Hiragino Maru Gothic ProN", sans-serif';
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.lineWidth = 12; cx.strokeStyle = 'rgba(0,0,0,0.55)'; cx.strokeText(text, 128, 64);
+  cx.fillStyle = '#ffffff'; cx.fillText(text, 128, 64);
+  const tx = new THREE.CanvasTexture(cv);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, depthWrite: false }));
+  sp.scale.set(4.6, 2.3, 1);
+  return sp;
+}
+const GATE_R = 3.3;
+const gates = [];
+for (const def of GATE_DEFS) {
+  const grp = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(GATE_R, 0.16, 10, 40), new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.95 }));
+  grp.add(ring);
+  const inner = new THREE.Mesh(new THREE.CircleGeometry(GATE_R - 0.1, 30), new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }));
+  grp.add(inner);
+  const lab = labelSprite(def.label, def.color); lab.position.y = 3.9; grp.add(lab);
+  scene.add(grp);
+  gates.push({ ...def, x: 0, y: 0, z: 0, grp, ring, flashT: 0 });
+}
+/* ground gates: flat rings on the terrain, for rolling balls */
+const GGATE_R = 3.0;
+const GGATE_DEFS = [
+  { t: 0.5, lat: 6, type: 'add', v: 10, label: '+10', color: 0x42a5f5 },
+  { t: 0.68, lat: -5, type: 'mul', v: 2, label: '×2', color: 0x66bb6a },
+  { t: 0.85, lat: 3, type: 'mul', v: 3, label: '×3', color: 0xffa726 },
+  { t: 0.35, lat: -4, type: 'mul', v: 2, label: '×2', color: 0x66bb6a },
+  { t: 0.6, lat: 7, type: 'add', v: 30, label: '+30', color: 0x42a5f5 },
+  { t: 0.25, lat: 2, type: 'mul', v: 2, label: '×2', color: 0x66bb6a },
+  { t: 0.45, lat: -6, type: 'add', v: 10, label: '+10', color: 0x42a5f5 },
+  { t: 0.75, lat: 5, type: 'mul', v: 3, label: '×3', color: 0xffa726 },
+  { t: 0.8, lat: -7, type: 'mul', v: 5, label: '×5', color: 0xef5350 },
+  { t: 0.92, lat: -2, type: 'mul', v: 30, label: '×30', color: 0xef5350 },
+];
+const gGates = [];
+for (const def of GGATE_DEFS) {
+  const grp = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(GGATE_R - 0.55, GGATE_R, 36), new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.95, side: THREE.DoubleSide }));
+  ring.rotation.x = -Math.PI / 2; grp.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(GGATE_R - 0.5, 30), new THREE.MeshBasicMaterial({ color: def.color, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false }));
+  disc.rotation.x = -Math.PI / 2; grp.add(disc);
+  const lab = labelSprite(def.label, def.color); lab.position.y = 1.7; lab.scale.multiplyScalar(0.8); grp.add(lab);
+  scene.add(grp);
+  gGates.push({ ...def, x: 0, y: 0, z: 0, grp, ring, flashT: 0 });
+}
+const yd = m => Math.round(m * 1.0936); // golf distances are displayed in yards
+function baseAng() { return Math.atan2(CUP.x, -CUP.z); }
+function setupCourse(preset) {
+  const c = G.course;
+  if (preset) { c.teeH = preset.teeH; c.cupH = preset.cupH; c.dist = preset.dist; CUP.x = preset.cupX; }
+  else {
+    const band = Math.random();
+    c.dist = band < 0.33 ? Math.round(rand(70, 95)) : band < 0.72 ? Math.round(rand(100, 125)) : Math.round(rand(130, 155));
+    CUP.x = Math.round(rand(-8, 8) * (c.dist < 100 ? 0.7 : 1));
+    c.teeH = pick([0, 0, 2.5, 5]);
+    c.cupH = pick([0, 0, 1.5, 3]);
+  }
+  CUP.z = -c.dist;
+  CUP.y = c.cupH;
+  buildTerrain();
+  greenMesh.position.set(CUP.x, CUP.y + 0.012, CUP.z);
+  fringe.position.set(CUP.x, CUP.y + 0.008, CUP.z);
+  cupHole.position.set(CUP.x, CUP.y + 0.02, CUP.z);
+  flagG.position.set(CUP.x, CUP.y, CUP.z);
+  teeBox.position.y = c.teeH + 0.005;
+  teePeg.position.y = c.teeH + 0.06;
+  for (const t of treesArr) {
+    // trees never stand on the green (fringe and canopy overhang included):
+    // a tree rolled inside the green's keep-out radius is pushed straight
+    // out to the rim, so every course keeps a clean green
+    let tx = t.userData.x, tz = t.userData.z;
+    const dx = tx - CUP.x, dz = tz - CUP.z, d = Math.hypot(dx, dz);
+    if (d < 16.5) {
+      if (d > 0.01) { tx = CUP.x + dx * (16.5 / d); tz = CUP.z + dz * (16.5 / d); }
+      else { tx = CUP.x + 16.5; tz = CUP.z; }
+      t.userData.x = tx; t.userData.z = tz; t.position.x = tx; t.position.z = tz;
+    }
+    t.position.y = groundH(t.userData.x, t.userData.z) - 0.15;
+  }
+  // hazards: bunkers and ponds scattered at random every round, kept off
+  // the tee and the green
+  while (hazardsG.children.length) hazardsG.remove(hazardsG.children[0]);
+  G.hazards = [];
+  const placeHaz = (kind) => {
+    for (let tries = 0; tries < 10; tries++) {
+      const t = 0.22 + Math.random() * 0.66;
+      const lat = (6 + Math.random() * 9) * (Math.random() < 0.5 ? -1 : 1);
+      const x = CUP.x * t + lat, z = CUP.z * t;
+      const r = kind === 'sand' ? 2.4 + Math.random() * 1.8 : 3.0 + Math.random() * 2.0;
+      // the whole hazard (rim included) stays off the green AND its fringe
+      if (Math.hypot(x - CUP.x, z - CUP.z) < GREEN_R + 2.2 + (kind === 'sand' ? r * 1.14 : r) + 0.6) continue;
+      if (Math.hypot(x, z) < 17) continue;
+      if (G.hazards.some(h => Math.hypot(h.x - x, h.z - z) < 8)) continue;
+      const hz = { kind, x, z, rx: r, rz: r * (0.65 + Math.random() * 0.3) };
+      G.hazards.push(hz);
+      const grp = new THREE.Group();
+      if (kind === 'sand') {
+        const rim = new THREE.Mesh(new THREE.CircleGeometry(1.14, 26), new THREE.MeshLambertMaterial({ color: 0xc9ae6d }));
+        rim.rotation.x = -Math.PI / 2; rim.position.y = 0.02; rim.scale.set(hz.rx, hz.rz, 1); grp.add(rim);
+        const pit = new THREE.Mesh(new THREE.CircleGeometry(1, 26), new THREE.MeshLambertMaterial({ color: 0xead9a0 }));
+        pit.rotation.x = -Math.PI / 2; pit.position.y = 0.045; pit.scale.set(hz.rx, hz.rz, 1); grp.add(pit);
+      } else {
+        const wat = new THREE.Mesh(new THREE.CircleGeometry(1, 26), new THREE.MeshLambertMaterial({ color: 0x3d8bc2, transparent: true, opacity: 0.92 }));
+        wat.rotation.x = -Math.PI / 2; wat.position.y = 0.04; wat.scale.set(hz.rx, hz.rz, 1); grp.add(wat);
+      }
+      grp.position.set(x, groundH(x, z) + 0.03, z);
+      const e = 0.8;
+      const gx = (groundH(x + e, z) - groundH(x - e, z)) / (2 * e);
+      const gz = (groundH(x, z + e) - groundH(x, z - e)) / (2 * e);
+      const n = new THREE.Vector3(-gx, 1, -gz).normalize();
+      grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+      hazardsG.add(grp);
+      return;
+    }
+  };
+  const nSand = 2 + Math.floor(Math.random() * 3), nWater = 1 + Math.floor(Math.random() * 2);
+  for (let i = 0; i < nSand; i++) placeHaz('sand');
+  for (let i = 0; i < nWater; i++) placeHaz('water');
+  // Gate placement is rolled fresh every round, under three rules:
+  // rings never overlap, rings only go where a shot can actually use
+  // them (near the line, heights a real arc can reach), and the green
+  // x30 ground ring is FIXED at its spot.
+  const placedAir = [], placedGnd = [];
+  const airTs = gates.map(() => 0.15 + Math.random() * 0.75).sort((a, b) => a - b);
+  gates.forEach((gt, i) => {
+    let best = null;
+    for (let tries = 0; tries < 40 && !best; tries++) {
+      const t = Math.min(0.92, Math.max(0.12, airTs[i] + (Math.random() * 0.06 - 0.03)));
+      const x = CUP.x * t + (Math.random() * 12 - 6), z = CUP.z * t;
+      const hMax = 18 - 11 * t;
+      const y = c.teeH + (c.cupH - c.teeH) * t + 3.5 + Math.random() * (hMax - 3.5);
+      const margin = tries < 25 ? 7.4 : 6.9;
+      if (placedAir.every(p => Math.hypot(p.x - x, p.y - y, p.z - z) >= margin)) best = { x, y, z };
+    }
+    if (!best) { // last resort: scan for the roomiest spot on the line
+      let bestScore = -1;
+      for (let t = 0.15; t <= 0.92; t += 0.05) for (let lat = -6; lat <= 6; lat += 3) {
+        const x = CUP.x * t + lat, z = CUP.z * t;
+        const y = c.teeH + (c.cupH - c.teeH) * t + 8;
+        let d = 1e9;
+        for (const p of placedAir) d = Math.min(d, Math.hypot(p.x - x, p.y - y, p.z - z));
+        if (d > bestScore) { bestScore = d; best = { x, y, z }; }
+      }
+    }
+    gt.x = best.x; gt.y = best.y; gt.z = best.z;
+    gt.grp.position.set(gt.x, gt.y, gt.z);
+    placedAir.push(best);
+  });
+  const gTs = gGates.map(() => 0.2 + Math.random() * 0.73).sort((a, b) => a - b);
+  let gSlot = 0;
+  const placeGround = (gt, x, z) => {
+    gt.x = x; gt.z = z;
+    gt.y = groundH(gt.x, gt.z) + 1.0;
+    gt.grp.position.set(gt.x, groundH(gt.x, gt.z) + 0.05, gt.z);
+    // tilt the ring to the terrain
+    const e = 0.8;
+    const gx = (groundH(gt.x + e, gt.z) - groundH(gt.x - e, gt.z)) / (2 * e);
+    const gz = (groundH(gt.x, gt.z + e) - groundH(gt.x, gt.z - e)) / (2 * e);
+    const n = new THREE.Vector3(-gx, 1, -gz).normalize();
+    gt.grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
+    placedGnd.push({ x, z });
+  };
+  for (const gt of gGates) if (gt.type === 'mul' && gt.v === 30) placeGround(gt, CUP.x * gt.t + gt.lat, CUP.z * gt.t); // the green x30 never moves
+  for (const gt of gGates) {
+    if (gt.type === 'mul' && gt.v === 30) continue;
+    const tSlot = gTs[gSlot++];
+    let done = false;
+    for (let tries = 0; tries < 40 && !done; tries++) {
+      const t = Math.min(0.95, Math.max(0.17, tSlot + (Math.random() * 0.06 - 0.03)));
+      const x = CUP.x * t + (Math.random() * 14 - 7), z = CUP.z * t;
+      if (hazardAt(x, z)) continue;
+      if (Math.hypot(x - CUP.x, z - CUP.z) < 4.5) continue;
+      const margin = tries < 25 ? 7.2 : 6.8;
+      if (placedGnd.every(p => Math.hypot(p.x - x, p.z - z) >= margin) &&
+          placedAir.every(p => Math.hypot(p.x - x, p.z - z) >= 5.5)) { placeGround(gt, x, z); done = true; }
+    }
+    if (!done) { // last resort: the roomiest free spot wins
+      let bx = CUP.x * gt.t + gt.lat, bz = CUP.z * gt.t, bestScore = -1;
+      for (let t = 0.2; t <= 0.93; t += 0.045) for (let lat = -7; lat <= 7; lat += 3.5) {
+        const x = CUP.x * t + lat, z = CUP.z * t;
+        if (hazardAt(x, z) || Math.hypot(x - CUP.x, z - CUP.z) < 4.5) continue;
+        let d = 1e9;
+        for (const p of placedGnd) d = Math.min(d, Math.hypot(p.x - x, p.z - z));
+        for (const p of placedAir) d = Math.min(d, Math.hypot(p.x - x, p.z - z) + 1.7);
+        if (d > bestScore) { bestScore = d; bx = x; bz = z; }
+      }
+      placeGround(gt, bx, bz);
+    }
+  }
+  $('distTxt').textContent = yd(Math.hypot(CUP.x, CUP.z)) + 'y';
+}
+const hazardsG = new THREE.Group(); scene.add(hazardsG);
+function hazardAt(x, z) {
+  if (!G.hazards) return null;
+  for (const h of G.hazards) {
+    const dx = (x - h.x) / h.rx, dz = (z - h.z) / h.rz;
+    if (dx * dx + dz * dz < 1) return h.kind;
+  }
+  return null;
+}
+
+/* ---------- balls ---------- */
+const BALL_R = 0.15;
+// no ball cap: the instanced meshes grow (doubling) as far as balls go
+let ballCap = 512;
+const ballGeo = new THREE.SphereGeometry(BALL_R, 10, 8);
+const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 });
+const shadGeo = new THREE.CircleGeometry(0.21, 12);
+const shadMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.28, depthWrite: false });
+function makeInst(geo, mat) {
+  const m = new THREE.InstancedMesh(geo, mat, ballCap);
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  m.frustumCulled = false;
+  scene.add(m);
+  return m;
+}
+let ballMesh = makeInst(ballGeo, ballMat);
+let shadowMesh = makeInst(shadGeo, shadMat);
+const ballGeoLow = new THREE.SphereGeometry(BALL_R, 7, 5); // swarm geometry: past a few thousand balls the spheres are a few px each — fewer segments, same look
+function growBallMeshes() {
+  const oldB = ballMesh, oldS = shadowMesh;
+  ballCap *= 2;
+  ballMesh = makeInst(ballCap > 4096 ? ballGeoLow : ballGeo, ballMat);
+  shadowMesh = makeInst(shadGeo, shadMat);
+  ballMesh.instanceMatrix.array.set(oldB.instanceMatrix.array.subarray(0, balls.length * 16));
+  shadowMesh.instanceMatrix.array.set(oldS.instanceMatrix.array.subarray(0, balls.length * 16));
+  scene.remove(oldB); scene.remove(oldS);
+  oldB.dispose(); oldS.dispose();
+  syncBallMesh(); // the rebuilt mesh must tell the truth immediately, whatever the phase
+}
+const balls = [];
+const _m4 = new THREE.Matrix4();
+const _q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+const _s1 = new THREE.Vector3(1, 1, 1), _s0 = new THREE.Vector3(0.001, 0.001, 0.001), _p = new THREE.Vector3();
+function addBall(x, y, z, vx, vy, vz, hitSet) {
+  if (balls.length >= ballCap) growBallMeshes();
+  const b = { x, y, z, vx, vy, vz, state: 'fly', gates: hitSet || new Set(), sinkT: 0, sinkBase: 0 };
+  balls.push(b);
+  if (balls.length > G.peak) G.peak = balls.length;
+  return b;
+}
+let snapT = 0, snapCount = 0;
+let lastSyncN = -1;
+function syncBallMesh() {
+  lastSyncN = balls.length;
+  const shad = balls.length < 60; // blob shadows off once the swarm gets big (same trick as tennis)
+  for (let i = 0; i < balls.length; i++) {
+    const b = balls[i];
+    _m4.makeTranslation(b.x, b.y, b.z);
+    ballMesh.setMatrixAt(i, _m4);
+    if (shad) {
+      _p.set(b.x, groundH(b.x, b.z) + 0.03, b.z);
+      _m4.compose(_p, _q, (b.state === 'in' || b.state === 'out') ? _s0 : _s1);
+      shadowMesh.setMatrixAt(i, _m4);
+    }
+  }
+  ballMesh.count = balls.length;
+  shadowMesh.count = shad ? balls.length : 0;
+  ballMesh.instanceMatrix.needsUpdate = true;
+  shadowMesh.instanceMatrix.needsUpdate = true;
+  // dynamic resolution: trade pixels for frames as the count climbs
+  const n = balls.length;
+  const pr = n > 800 ? 0.75 : n > 400 ? 1 : n > 150 ? 1.25 : Math.min(devicePixelRatio, 2);
+  if (pr !== curPR) { curPR = pr; renderer.setPixelRatio(pr); }
+}
+let curPR = Math.min(devicePixelRatio, 2);
+// hero trail
+const TRAIL_N = 42;
+const trailPos = new Float32Array(TRAIL_N * 3);
+const trailGeo = new THREE.BufferGeometry();
+trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.65 }));
+trail.frustumCulled = false;
+scene.add(trail);
+let trailPts = [];
+
+/* ---------- game state ---------- */
+const GRAV = 9.8;
+// Real-world specs (researched): loft = the real club loft; maxV is set so the
+// full-power range matches the average male amateur distance for that club.
+const CLUBS = [
+  { name: 'ドライバー', loft: 10.5, maxV: 73.0 },       // ~195m
+  { name: 'ウッド', loft: 15, maxV: 59.4 },   // 3W ~180m
+  { name: 'ユーティリティ', loft: 21, maxV: 48.4 },       // 4U ~160m
+  { name: 'アイアン', loft: 30, maxV: 39.1 },             // 7I ~135m
+  { name: 'ウェッジ', loft: 56, maxV: 29.1 },             // SW ~80m
+];
+for (const c of CLUBS) c.maxDist = Math.round(c.maxV * c.maxV * Math.sin(2 * THREE.MathUtils.degToRad(c.loft)) / 9.8);
+const G = {
+  phase: 'title', // title | aim | swing | flight | result
+  club: 3, dir: 0, power: 0,
+  course: { teeH: 0, cupH: 0, dist: 120 },
+  wind: { x: 0, z: 0, speed: 0, ang: 0 },
+  charging: false, powDir: 1,
+  swingT: -1, launched: false,
+  inCount: 0, peak: 1, gatesHitList: [],
+  settleT: 0, flightT: 0, resultShown: false, greenCam: false,
+  obEvent: false, ojisanIn: false, obStage: 0, obT: 0, obLaunched: false, obFrom: null, obTo: null, obSnapped: false,
+  name: 'NONAME',
+};
+let snapshot = null;
+function pop(text, x, y, color, size) {
+  const d = document.createElement('div');
+  d.className = 'pop'; d.textContent = text;
+  d.style.left = x + 'px'; d.style.top = y + 'px';
+  d.style.color = color || '#fff'; d.style.fontSize = (size || 26) + 'px';
+  document.body.appendChild(d);
+  setTimeout(() => d.remove(), 950);
+}
+function worldToScreen(x, y, z) {
+  const v = new THREE.Vector3(x, y, z).project(camera);
+  return { x: (v.x * 0.5 + 0.5) * innerWidth, y: (-v.y * 0.5 + 0.5) * innerHeight, behind: v.z > 1 };
+}
+
+/* ---------- aiming (reference style: drag = direction, club = height, hold = power) ---------- */
+const aimDots = new THREE.Group();
+{
+  const dotM = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+  for (let i = 0; i < 8; i++) {
+    const d = new THREE.Mesh(new THREE.CircleGeometry(0.16, 10), dotM);
+    d.rotation.x = -Math.PI / 2;
+    d.position.set(0, 0.03, -1.6 - i * 1.05);
+    aimDots.add(d);
+  }
+}
+scene.add(aimDots);
+const golferPivot = new THREE.Group();
+scene.add(golferPivot);
+golferPivot.add(golfer.g);
+function buildClubBar() {
+  $('clubBtns').innerHTML = CLUBS.map((c, i) => '<button class="clubBtn' + (c.name.length >= 7 ? ' long' : '') + '" data-i="' + i + '">' + c.name + '</button>').join('');
+  document.querySelectorAll('.clubBtn').forEach(b => b.addEventListener('click', () => { selectClub(parseInt(b.dataset.i)); sfx.ui(); }));
+  selectClub(G.club);
+}
+function selectClub(i) {
+  G.club = i;
+  document.querySelectorAll('.clubBtn').forEach((b, j) => b.classList.toggle('sel', j === i));
+  $('clubInfo').textContent = CLUBS[i].name + '（' + CLUBS[i].loft + '°）：最大 約' + yd(CLUBS[i].maxDist) + 'y';
+}
+function totalYaw() { return baseAng() + THREE.MathUtils.degToRad(G.dir); }
+function updateAimVisual() {
+  const yaw = totalYaw();
+  aimDots.rotation.y = -yaw;
+  golferPivot.rotation.y = -yaw;
+  $('powFill').style.height = G.power + '%';
+  $('powNum').textContent = Math.round(G.power);
+  updateWindChip();
+}
+function rollWind() {
+  const ang = rand(0, Math.PI * 2);
+  const speed = Math.random() < 0.15 ? rand(0, 1) : rand(1, 8);
+  G.wind = { ang, speed, x: Math.sin(ang) * speed, z: -Math.cos(ang) * speed };
+}
+function updateWindChip() {
+  const rel = THREE.MathUtils.radToDeg(G.wind.ang) - THREE.MathUtils.radToDeg(baseAng()) - G.dir;
+  $('windArrow').style.transform = 'rotate(' + rel + 'deg)';
+  $('windArrow').style.display = (Math.round(G.wind.speed) === 0) ? 'none' : 'inline-block';
+  $('windTxt').textContent = '風 ' + G.wind.speed.toFixed(0) + 'm/s';
+}
+function windText() {
+  const w = G.wind;
+  if (w.speed < 1) return 'ほぼ無風';
+  const tail = -w.z, side = w.x;
+  const kind = tail > w.speed * 0.5 ? '追い風' : (tail < -w.speed * 0.5 ? '向かい風' : (side > 0 ? '右への横風' : '左への横風'));
+  return kind + ' ' + w.speed.toFixed(0) + 'm/s';
+}
+function startCharge() {
+  if (G.phase !== 'aim' || G.charging) return;
+  ac();
+  G.charging = true; G.power = 0; G.powDir = 1;
+}
+function releaseShot() {
+  if (!G.charging) return;
+  G.charging = false;
+  startSwing();
+}
+
+/* ---------- shooting & physics ---------- */
+// A real swing, keyframed from the P-system positions (researched from
+// swing-sequence breakdowns): one-piece takeaway, full shoulder coil at
+// the top with hinged wrists, downswing led by the body unwinding, and a
+// balanced finish facing the target with the hands high. Tempo follows
+// the tour ratio: the backswing takes ~3x as long as the downswing.
+const SWING_KEYS = [
+  { t: 0.00, turn: 0, body: 0, armX: 0.90, clubX: 0.38, foX: 0.28, head: 0 },     // P1 address
+  { t: 0.35, turn: -0.62, body: -0.12, armX: -0.55, clubX: -1.35, clubY: 0.55, foX: 0.30, head: 0.10 }, // P2 takeaway: shaft parallel to the ground, clubhead outside the hands
+  { t: 0.75, turn: -1.05, body: -0.42, armX: -2.15, clubX: -2.70, foX: 0.75, head: 0.30 }, // P4 top: shoulders ~90°, arms up, wrists hinged
+  { t: 0.88, turn: -0.95, body: -0.30, armX: -1.85, clubX: -2.40, foX: 0.70, head: 0.28 }, // transition: body starts back first, lag kept
+  { t: 1.00, turn: -0.10, body: 0.10, armX: 0.82, clubX: 0.30, foX: 0.25, head: 0.05 },   // P7 impact
+  { t: 1.22, turn: 0.55, body: 0.35, armX: 1.55, clubX: 1.45, foX: 0.30, head: -0.25 },  // P8/P9 follow-through: arms extend toward the target
+  { t: 1.55, turn: 0.95, body: 0.55, armX: 2.05, clubX: 2.60, foX: 0.85, head: -0.50 }, // P10 finish: chest to target, hands high over the far shoulder
+];
+function swingPoseAt(t) {
+  const K = SWING_KEYS;
+  if (t <= K[0].t) return K[0];
+  for (let i = 1; i < K.length; i++) {
+    if (t <= K[i].t) {
+      const a = K[i - 1], b = K[i];
+      let k = (t - a.t) / (b.t - a.t);
+      k = k * k * (3 - 2 * k);
+      const o = {};
+      for (const f of ['turn', 'body', 'armX', 'clubX', 'clubY', 'foX', 'head']) o[f] = (a[f] || 0) + ((b[f] || 0) - (a[f] || 0)) * k;
+      return o;
+    }
+  }
+  return K[K.length - 1];
+}
+function applySwingPose(t) {
+  const sw = golfer;
+  let p;
+  if (t <= 2.2) p = swingPoseAt(t);
+  else { // relax back to address after holding the finish
+    const a = swingPoseAt(1.55), b = SWING_KEYS[0];
+    let k = Math.min(1, (t - 2.2) / 0.8); k = k * k * (3 - 2 * k);
+    p = {};
+    for (const f of ['turn', 'body', 'armX', 'clubX', 'clubY', 'foX', 'head']) p[f] = (a[f] || 0) + ((b[f] || 0) - (a[f] || 0)) * k;
+  }
+  sw.swingG.rotation.y = p.turn;
+  sw.torso.rotation.y = p.turn * 0.7;
+  sw.g.rotation.y = -Math.PI / 2 + p.body;
+  sw.armL.rotation.x = p.armX;
+  sw.armR.rotation.x = p.armX;
+  sw.foL.rotation.x = p.foX;
+  sw.foR.rotation.x = p.foX;
+  // the keyframed clubX is the shaft pitch in shoulder space; the club is
+  // parented to the forearm, so subtract the arm chain's pitch
+  sw.club.rotation.x = p.clubX - p.armX - p.foX;
+  sw.club.rotation.y = p.clubY || 0;
+  sw.headG.rotation.y = -p.turn * 0.35 + p.head;
+}
+function advanceSwing(dt) {
+  G.swingT += dt;
+  const t = G.swingT;
+  if (!G.launched && t >= 1.0) { G.launched = true; launchBall(); }
+  applySwingPose(t);
+  if (t > 3.0) { G.swingT = -1; applySwingPose(0); }
+}
+function startSwing() {
+  G.phase = 'swing';
+  $('clubBar').classList.remove('on');
+  $('powWrap').classList.remove('on');
+  $('shootBtn').classList.remove('on');
+  aimDots.visible = false;
+  G.swingT = 0; G.launched = false;
+  sfx.swing();
+}
+function launchBall() {
+  const club = CLUBS[G.club];
+  const yaw = totalYaw();
+  const pitch = THREE.MathUtils.degToRad(club.loft);
+  const v0 = club.maxV * G.power / 100;
+  const vx = Math.sin(yaw) * Math.cos(pitch) * v0;
+  const vy = Math.sin(pitch) * v0;
+  const vz = -Math.cos(yaw) * Math.cos(pitch) * v0;
+  balls.length = 0;
+  addBall(0, G.course.teeH + BALL_R + 0.12, 0, vx, vy, vz, null);
+  camLook.set(0, G.course.teeH + 0.4, -2);
+  G.greenCam = false;
+  document.body.classList.add('flying');
+  trailPts = [];
+  G.inCount = 0; G.peak = 1; G.gatesHitList = [];
+  G.flightT = 0; G.flightReal = performance.now();
+  G.obEvent = false; G.ojisanIn = false; G.obStage = 0; G.obT = 0; G.obLaunched = false; G.obSnapped = false;
+  snapLocked = false;
+  ojisan.g.visible = false;
+  G.phase = 'flight';
+  $('hud').classList.remove('hidden');
+  updateHud();
+  sfx.hit();
+}
+function updateHud() {
+  $('hudBalls').textContent = balls.length;
+  $('hudIn').textContent = G.inCount;
+}
+function onGreen(x, z) { const dx = x - CUP.x, dz = z - CUP.z; return dx * dx + dz * dz < GREEN_R * GREEN_R; }
+const CANOPY = [[0, 2.6, 0, 1.5], [0.8, 3.3, 0.3, 1.05], [-0.8, 3.1, -0.3, 0.9]];
+function collideTrees(b) {
+  for (const t of treesArr) {
+    const tx = t.userData.x, tz = t.userData.z, ts = t.userData.s, ty = t.position.y;
+    const dx = b.x - tx, dz = b.z - tz;
+    if (dx * dx + dz * dz > 49) continue;
+    if (b.state === 'fly') {
+      for (const [ox, oy, oz, orr] of CANOPY) {
+        const cx = tx + ox * ts, cy = ty + oy * ts, cz = tz + oz * ts, rr = orr * ts + BALL_R;
+        let ex = b.x - cx, ey = b.y - cy, ez = b.z - cz;
+        const d2 = ex * ex + ey * ey + ez * ez;
+        if (d2 < rr * rr && d2 > 1e-6) {
+          const d = Math.sqrt(d2); ex /= d; ey /= d; ez /= d;
+          b.x = cx + ex * rr; b.y = cy + ey * rr; b.z = cz + ez * rr;
+          const vn = b.vx * ex + b.vy * ey + b.vz * ez;
+          if (vn < 0) { // leaves swallow most of the speed
+            b.vx -= 1.4 * vn * ex; b.vy -= 1.4 * vn * ey; b.vz -= 1.4 * vn * ez;
+            b.vx *= 0.72; b.vy *= 0.72; b.vz *= 0.72;
+          }
+        }
+      }
+    }
+    // trunk: a cylinder the ball cannot pass through
+    const tr = 0.3 * ts + BALL_R;
+    if (b.y < ty + 1.6 * ts + BALL_R) {
+      const d2 = dx * dx + dz * dz;
+      if (d2 < tr * tr && d2 > 1e-8) {
+        const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
+        b.x = tx + nx * tr; b.z = tz + nz * tr;
+        const vn = b.vx * nx + b.vz * nz;
+        if (vn < 0) { b.vx -= 1.45 * vn * nx; b.vz -= 1.45 * vn * nz; if (b.state === 'fly') { b.vx *= 0.8; b.vz *= 0.8; } }
+      }
+    }
+  }
+  // flagstick: a thin pole in the middle of the cup — a ball that clips it
+  // bounces off instead of dropping (the classic pin save). The pole is
+  // thinner than one frame of ball travel, so the check is swept along
+  // the step segment, not just the end position.
+  if (b.y < CUP.y + 2.6) {
+    const pr = 0.035 + BALL_R;
+    const ax = (b.px !== undefined ? b.px : b.x), az = (b.pz !== undefined ? b.pz : b.z);
+    const abx = b.x - ax, abz = b.z - az;
+    const len2 = abx * abx + abz * abz;
+    let tt = len2 > 1e-9 ? ((CUP.x - ax) * abx + (CUP.z - az) * abz) / len2 : 0;
+    tt = Math.max(0, Math.min(1, tt));
+    let dx = (ax + abx * tt) - CUP.x, dz = (az + abz * tt) - CUP.z;
+    const d2 = dx * dx + dz * dz;
+    if (d2 < pr * pr) {
+      let nx, nz;
+      const d = Math.sqrt(d2);
+      if (d > 1e-6) { nx = dx / d; nz = dz / d; }
+      else { const sp = Math.hypot(b.vx, b.vz) || 1; nx = -b.vx / sp; nz = -b.vz / sp; }
+      b.x = CUP.x + nx * pr; b.z = CUP.z + nz * pr;
+      const vn = b.vx * nx + b.vz * nz;
+      if (vn < 0) { b.vx -= 1.5 * vn * nx; b.vz -= 1.5 * vn * nz; }
+    }
+  }
+}
+let lastHudT = 0;
+function applyGate(b, gt, key) {
+  b.gates.add(key);
+  gt.flashT = 0.6;
+  G.gatesHitList.push(gt.label);
+  // a whole swarm can cross in one frame: one label pop per gate per
+  // moment, and a throttled HUD write — dozens of DOM pops in a single
+  // frame were the multiplication-moment stutter
+  const now = performance.now();
+  if (now - (gt.lastPop || 0) > 150) {
+    gt.lastPop = now;
+    const sp = worldToScreen(gt.x, gt.y, gt.z);
+    if (!sp.behind) pop(gt.label, sp.x, sp.y, '#ffd94d', 34);
+  }
+  sfx.gate();
+  if (gt.type === 'mul') {
+    for (let i = 0; i < gt.v - 1; i++) addBall(b.x, b.y, b.z, b.vx + rand(-1.1, 1.1), b.vy + rand(-0.9, 0.9), b.vz + rand(-0.7, 0.7), new Set(b.gates));
+  } else {
+    for (let i = 0; i < gt.v; i++) addBall(b.x, b.y, b.z, b.vx + rand(-1.3, 1.3), b.vy + rand(-0.8, 1.2), b.vz + rand(-0.7, 0.7), new Set(b.gates));
+  }
+  if (now - lastHudT > 100) { lastHudT = now; updateHud(); }
+}
+function stepBall(b, dt) {
+  if (b.state === 'in') {
+    if (b.sinkT < 1) { b.sinkT = Math.min(1, b.sinkT + dt * 3); b.y = b.sinkBase - b.sinkT * 0.55; }
+    return;
+  }
+  if (b.state === 'out') { // splashed into a pond: sink and gone
+    if (b.sinkT < 1) { b.sinkT = Math.min(1, b.sinkT + dt * 2.2); b.y = b.sinkBase - b.sinkT * 0.5; }
+    return;
+  }
+  if (b.state === 'stop') return;
+  const prevX = b.x, prevY = b.y, prevZ = b.z;
+  b.px = prevX; b.pz = prevZ;
+  if (b.state === 'fly') {
+    b.vy -= GRAV * dt;
+    if (!b.ob) { b.vx += G.wind.x * 0.22 * dt; b.vz += G.wind.z * 0.22 * dt; }
+    b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+    // air gates (crossing the ring plane while moving -z)
+    if (!b.ob && b.vz < 0) {
+      for (let gi = 0; gi < gates.length; gi++) {
+        if (b.gates.has(gi)) continue;
+        const gt = gates[gi];
+        if (prevZ > gt.z && b.z <= gt.z) {
+          const dx = b.x - gt.x, dy = b.y - gt.y;
+          if (dx * dx + dy * dy < GATE_R * GATE_R) applyGate(b, gt, gi);
+        }
+      }
+    }
+    if (!b.ob) collideTrees(b);
+    const gh = groundH(b.x, b.z);
+    if (b.y - BALL_R <= gh && b.vy < 0) {
+      b.y = gh + BALL_R;
+      const hz = hazardAt(b.x, b.z);
+      if (hz === 'water') { b.state = 'out'; b.sinkT = 0; b.sinkBase = b.y; b.vx = 0; b.vy = 0; b.vz = 0; return; }
+      const soft = onGreen(b.x, b.z);
+      b.vy = -b.vy * (b.ob ? 0.12 : (hz === 'sand' ? 0.06 : (soft ? 0.28 : 0.45))); // his ball lands dead, ready to roll
+      const keep = b.ob ? 0.3 : (hz === 'sand' ? 0.25 : (soft ? 0.42 : 0.7));
+      b.vx *= keep; b.vz *= keep;
+      if (Math.abs(b.vy) < 1.4) { b.vy = 0; b.state = 'roll'; }
+    }
+    if (Math.abs(b.x) > 95 || b.z < -250 || b.z > 45) { b.state = 'stop'; }
+  }
+  if (b.state === 'roll') {
+    let sp = Math.hypot(b.vx, b.vz);
+    // cup capture
+    const dx = b.x - CUP.x, dz = b.z - CUP.z;
+    if (dx * dx + dz * dz < 0.40 * 0.40) {
+      if (sp < 7.5) { b.state = 'in'; b.sinkT = 0; b.sinkBase = CUP.y + BALL_R; b.vx = 0; b.vz = 0; b.x = CUP.x; b.z = CUP.z; G.inCount++; if (b.ob) G.ojisanIn = true; sfx.cup(); updateHud(); return; }
+    }
+    if (b.ob) { // his ball rolls true: guided gently at the cup until it drops
+      const d2 = Math.hypot(dx, dz);
+      if (d2 < 1.6 && !G.obSnapped) { G.obSnapped = true; takeSnapshot(); snapLocked = true; } // the share photo: just before it drops, ball still visible
+      if (d2 > 0.01) { const s2 = Math.min(4.5, Math.max(2.4, d2 * 0.9)); b.vx = -dx / d2 * s2; b.vz = -dz / d2 * s2; sp = s2; }
+    }
+    // terrain slope: balls roll downhill
+    let driveAcc = 0;
+    {
+      const e = 0.7;
+      const gx = (groundH(b.x + e, b.z) - groundH(b.x - e, b.z)) / (2 * e);
+      const gz = (groundH(b.x, b.z + e) - groundH(b.x, b.z - e)) / (2 * e);
+      b.vx += -gx * 9.8 * 0.5 * dt;
+      b.vz += -gz * 9.8 * 0.5 * dt;
+      driveAcc = 9.8 * 0.5 * Math.hypot(gx, gz);
+    }
+    // punchbowl green: only a whisper of slope toward the cup, like a real
+    // green (a few %). A ball that rolls past the hole keeps going and stops
+    // past it — it is never dragged back in.
+    if (onGreen(b.x, b.z)) {
+      const d = Math.hypot(dx, dz);
+      if (d > 0.4) {
+        const a = Math.min(0.35, 0.22 + d * 0.012);
+        b.vx += (-dx / d) * a * dt;
+        b.vz += (-dz / d) * a * dt;
+      }
+    }
+    const hzR = hazardAt(b.x, b.z);
+    if (hzR === 'water') { b.state = 'out'; b.sinkT = 0; b.sinkBase = b.y; b.vx = 0; b.vz = 0; return; }
+    sp = Math.hypot(b.vx, b.vz);
+    const frBase = hzR === 'sand' ? 7.0 : (onGreen(b.x, b.z) ? 0.9 : (Math.abs(b.x) < 12 ? 1.4 : 2.6));
+    const fr = frBase + sp * (onGreen(b.x, b.z) ? 0.12 : 0.22);
+    if (sp > 0) {
+      const ns = Math.max(0, sp - fr * dt);
+      b.vx *= ns / sp; b.vz *= ns / sp;
+      b.x += b.vx * dt; b.z += b.vz * dt;
+      if (ns < 0.2 && driveAcc <= fr) { b.vx = 0; b.vz = 0; b.state = 'stop'; }
+    } else if (driveAcc <= fr) b.state = 'stop';
+    if (b.state === 'roll' && !b.ob) collideTrees(b);
+    b.y = groundH(b.x, b.z) + BALL_R;
+  }
+  // ground gates: rolling balls and low fliers pass through the flat rings
+  if (!b.ob && (b.state === 'fly' || b.state === 'roll')) {
+    if (b.y < 7.5 && b.y - groundH(b.x, b.z) < 1.3) { // y guard: high fliers skip the groundH call entirely
+      for (let gj = 0; gj < gGates.length; gj++) {
+        const key = 'g' + gj;
+        if (b.gates.has(key)) continue;
+        const gt = gGates[gj];
+        const dx = b.x - gt.x, dz = b.z - gt.z;
+        if (dx * dx + dz * dz < GGATE_R * GGATE_R) applyGate(b, gt, key);
+      }
+    }
+  }
+}
+function allDone() {
+  return balls.length > 0 && balls.every(b => b.state === 'stop' || b.state === 'in' || b.state === 'out');
+}
+
+/* ---------- flow ---------- */
+function startGame() {
+  G.name = cleanName($('nameIn').value || 'NONAME', 'NONAME') || 'NONAME';
+  storeSetS('golf_name', $('nameIn').value);
+  $('titleScr').classList.add('hidden');
+  $('resultScr').classList.add('hidden');
+  setupCourse();
+  balls.length = 0; syncBallMesh();
+  trail.visible = true; trailPts = [];
+  addBall(0, G.course.teeH + BALL_R + 0.12, 0, 0, 0, 0, null);
+  balls[0].state = 'stop';
+  syncBallMesh();
+  G.phase = 'aim'; G.dir = 0; G.power = 0; G.charging = false;
+  G.inCount = 0; G.resultShown = false;
+  rollWind();
+  aimDots.visible = true;
+  golferPivot.position.y = G.course.teeH;
+  aimDots.position.y = G.course.teeH;
+  const ba = baseAng();
+  golferPivot.rotation.y = -ba;
+  aimDots.rotation.y = -ba;
+  camera.position.set(-Math.sin(ba) * 8.5, G.course.teeH + 2.3, Math.cos(ba) * 8.5);
+  $('clubBar').classList.add('on');
+  $('powWrap').classList.add('on');
+  $('shootBtn').classList.add('on');
+  $('windChip').classList.add('on');
+  $('distChip').classList.add('on');
+  $('hud').classList.add('hidden');
+  updateAimVisual();
+}
+function showTitle() {
+  G.phase = 'title';
+  document.body.classList.remove('flying');
+  $('resultScr').classList.add('hidden');
+  $('titleScr').classList.remove('hidden');
+  $('hud').classList.add('hidden');
+  $('clubBar').classList.remove('on');
+  $('powWrap').classList.remove('on');
+  $('shootBtn').classList.remove('on');
+  $('windChip').classList.remove('on');
+  $('distChip').classList.remove('on');
+  aimDots.visible = false;
+  balls.length = 0;
+  addBall(0, G.course.teeH + BALL_R + 0.12, 0, 0, 0, 0, null); balls[0].state = 'stop'; syncBallMesh();
+  refreshBest();
+}
+function resTitle(n) {
+  if (G.ojisanIn) return 'おじさんに見本を見せられた';
+  if (n >= 1 && G.peak === 1) return 'これが本物の'; // never multiplied: the one ball went straight in
+  if (n === 0) return '1個も入らなかった…';
+  if (n < 5) return 'カップイン！';
+  if (n < 20) return 'たくさん入った！';
+  if (n < 60) return '大フィーバー！';
+  return 'ゴルフ場がボールまみれ！';
+}
+function showResult() {
+  takeSnapshot(); // one last frame for the share image, taken once here
+  G.phase = 'result'; G.resultShown = true;
+  document.body.classList.remove('flying');
+  $('hud').classList.add('hidden');
+  $('windChip').classList.remove('on');
+  $('distChip').classList.remove('on');
+  const n = G.inCount;
+  $('resTitle').textContent = resTitle(n);
+  $('resTitle').style.display = n === 0 ? 'none' : ''; // for zero, the red line says it all
+  $('resScore').textContent = n === 0 ? '1個も入らなかった…' : n === 1 ? 'ホールインワン！' : n + '個入った！'; // the dark title carries the prefix, the red line says hole-in-one once
+  $('resScore').style.fontSize = n === 0 ? '30px' : '';
+  $('resRows').innerHTML =
+    '<div class="rrow2"><span>カップイン</span><b>' + n + '個</b></div>' +
+    '<div class="rrow2"><span>最大ボール数</span><b>' + G.peak + '個</b></div>' +
+    '<div class="rrow2"><span>クラブ / 威力</span><b>' + CLUBS[G.club].name + ' / ' + Math.round(G.power) + '%</b></div>' +
+    '<div class="rrow2"><span>ピンまで</span><b>' + yd(Math.hypot(CUP.x, CUP.z)) + 'y</b></div>' +
+    '<div class="rrow2"><span>風</span><b>' + windText() + '</b></div>';
+  $('resultScr').classList.remove('hidden');
+  if (n >= 5) sfx.fanfare();
+  const best = storeGetN('golf_best', 0);
+  if (n > best) storeSetS('golf_best', String(n));
+  const sub = parseFloat(storeGetS('golf_sub') || 'NaN');
+  if (isNaN(sub) || n > sub) submitScore(G.name, n);
+  if (n >= 1 && G.peak === 1 && !G.ojisanIn) submitHio(); // a genuine hole-in-one: record this player once
+}
+function refreshBest() {
+  const best = storeGetN('golf_best', 0);
+  $('bestLine').textContent = best > 0 ? 'ベスト： ' + best + '個' : '';
+}
+async function loadRanking() {
+  const list = $('rankList');
+  list.classList.remove('hidden');
+  list.innerHTML = '読み込み中…';
+  const rows = await fetchRanking();
+  const myPid = playerId();
+  const hioLine = '<div class="rrow"><span>ホールインワン達成者</span><b>' + hioPlayers + '人</b></div>';
+  if (!rows.length) { list.innerHTML = hioLine + 'まだ記録がありません'; }
+  else list.innerHTML = hioLine + rows.map((r, i) => '<div class="rrow"><span>' + (i + 1) + '. ' + r.name + '</span><b>' + r.score + '個</b></div>').join('');
+  // verify-resend: my sheet-missing best gets reposted
+  const best = storeGetN('golf_best', 0);
+  if (best > 0 && RANK_FORM.indexOf('TBD') !== 0) {
+    const mine = rows.some(r => r.score === best && r.name === G.name);
+    const sub = parseFloat(storeGetS('golf_sub') || 'NaN');
+    if (!mine && (isNaN(sub) || best > sub)) submitScore(G.name, best);
+  }
+}
+
+/* ---------- share ---------- */
+let snapLocked = false; // the ojisan pre-cup frame, once taken, is never overwritten
+function takeSnapshot() {
+  if (snapLocked) return;
+  try { snapshot = renderer.domElement.toDataURL('image/png'); } catch (e) { snapshot = null; }
+}
+function shareText() {
+  if (G.inCount === 0) return '『インフレゴルフ』で1個も入らなかった…（最大ボール数' + G.peak + '個）\nhttps://sa008ta.github.io/inflation-golf/';
+  if (G.inCount === 1 && G.ojisanIn) return '『インフレゴルフ』でおじさんに見本を見せられたホールインワン！（最大ボール数' + G.peak + '個）\nhttps://sa008ta.github.io/inflation-golf/';
+  if (G.inCount === 1 && G.peak === 1) return '『インフレゴルフ』でこれが本物のホールインワン！（最大ボール数' + G.peak + '個）\nhttps://sa008ta.github.io/inflation-golf/';
+  if (G.inCount === 1) return '『インフレゴルフ』でホールインワン！（最大ボール数' + G.peak + '個）\nhttps://sa008ta.github.io/inflation-golf/';
+  return '『インフレゴルフ』で' + G.inCount + '個入った！（最大ボール数' + G.peak + '個）\nhttps://sa008ta.github.io/inflation-golf/';
+}
+function buildShareImage() {
+  return new Promise(res => {
+    const cv = document.createElement('canvas'); cv.width = 1080; cv.height = 1080;
+    const cx = cv.getContext('2d');
+    cx.fillStyle = '#2e5d2a'; cx.fillRect(0, 0, 1080, 1080);
+    const draw = img => {
+      if (img) { const s = Math.max(1080 / img.width, 1080 / img.height); cx.drawImage(img, (1080 - img.width * s) / 2, (1080 - img.height * s) / 2, img.width * s, img.height * s); }
+      const gr = cx.createLinearGradient(0, 700, 0, 1080);
+      gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,0.82)');
+      cx.fillStyle = gr; cx.fillRect(0, 700, 1080, 380);
+      cx.fillStyle = '#fff'; cx.textAlign = 'center';
+      cx.font = '900 64px "Hiragino Maru Gothic ProN", sans-serif';
+      cx.fillText('⛳ インフレゴルフ', 540, 830);
+      cx.font = '900 ' + (G.inCount === 0 ? 66 : 92) + 'px "Hiragino Maru Gothic ProN", sans-serif';
+      cx.fillStyle = '#ffd94d';
+      cx.fillText(G.inCount === 0 ? '1個も入らなかった…' : G.inCount === 1 ? 'ホールインワン！' : G.inCount + '個入った！', 540, 945);
+      cx.font = '700 44px "Hiragino Maru Gothic ProN", sans-serif';
+      cx.fillStyle = '#fff';
+      const who = (G.inCount === 1 && G.ojisanIn) ? 'おじさんに見本を見せられた・' : (G.inCount === 1 && G.peak === 1) ? 'これが本物の・' : '';
+      cx.fillText(who + '最大ボール数 ' + G.peak + '個', 540, 1020);
+      cv.toBlob(b => res(b), 'image/png');
+    };
+    if (snapshot) { const img = new Image(); img.onload = () => draw(img); img.onerror = () => draw(null); img.src = snapshot; }
+    else draw(null);
+  });
+}
+async function doShare() {
+  try {
+    const blob = await buildShareImage();
+    const file = new File([blob], 'inflation-golf.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], text: shareText() }); return; }
+    if (navigator.share) { await navigator.share({ text: shareText() }); return; }
+    throw 0;
+  } catch (e) {
+    window.open('https://twitter.com/intent/tweet?text=' + encodeURIComponent(shareText()), '_blank');
+  }
+}
+
+/* ---------- input ---------- */
+let dragX = null;
+$('tapLayer').addEventListener('pointerdown', e => {
+  ac();
+  if (G.phase === 'aim') dragX = e.clientX;
+});
+$('tapLayer').addEventListener('pointermove', e => {
+  if (dragX === null || G.phase !== 'aim') return;
+  G.dir = clamp(G.dir + (e.clientX - dragX) * 0.22, -35, 35);
+  dragX = e.clientX;
+});
+addEventListener('pointerup', () => { dragX = null; });
+$('shootBtn').addEventListener('pointerdown', e => { e.preventDefault(); startCharge(); });
+$('shootBtn').addEventListener('pointerup', () => releaseShot());
+$('shootBtn').addEventListener('pointercancel', () => releaseShot());
+$('shootBtn').addEventListener('pointerleave', () => { if (G.charging) releaseShot(); });
+$('startBtn').addEventListener('click', () => { sfx.ui(); ac(); startGame(); });
+$('retryBtn').addEventListener('click', () => { sfx.ui(); startGame(); });
+$('toTitleBtn').addEventListener('click', () => { sfx.ui(); showTitle(); });
+$('shareBtn').addEventListener('click', () => { doShare(); });
+$('rankBtn').addEventListener('click', () => { sfx.ui(); G.name = cleanName($('nameIn').value || 'NONAME', 'NONAME') || 'NONAME'; loadRanking(); });
+addEventListener('keydown', e => {
+  if (G.phase !== 'aim') return;
+  if (e.key === 'ArrowLeft') G.dir = clamp(G.dir - 2, -35, 35);
+  else if (e.key === 'ArrowRight') G.dir = clamp(G.dir + 2, -35, 35);
+  else if (e.key === 'ArrowUp') selectClub(Math.max(0, G.club - 1));
+  else if (e.key === 'ArrowDown') selectClub(Math.min(CLUBS.length - 1, G.club + 1));
+  else if (e.key === ' ' && !e.repeat) { e.preventDefault(); startCharge(); }
+});
+addEventListener('keyup', e => { if (e.key === ' ') releaseShot(); });
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+/* ---------- main loop ---------- */
+const clock = new THREE.Clock();
+const camTarget = new THREE.Vector3(0, 2.3, 8.5);
+const camLook = new THREE.Vector3(0, 1, -10);
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (balls.length !== lastSyncN) syncBallMesh(); // meshes stay truthful in every phase, not just flight
+  // gates idle motion + flash
+  for (const gt of gates) {
+    gt.grp.rotation.z = Math.sin(performance.now() * 0.001 + gt.z) * 0.05;
+    if (gt.flashT > 0) { gt.flashT -= dt; const s = 1 + Math.max(0, gt.flashT) * 0.8; gt.ring.scale.set(s, s, s); if (gt.flashT <= 0) gt.ring.scale.set(1, 1, 1); }
+  }
+  for (const gt of gGates) {
+    if (gt.flashT > 0) { gt.flashT -= dt; const s = 1 + Math.max(0, gt.flashT) * 0.5; gt.ring.scale.set(s, s, s); if (gt.flashT <= 0) gt.ring.scale.set(1, 1, 1); }
+  }
+  flagMesh.rotation.y = Math.sin(performance.now() * 0.003) * 0.25;
+  if (G.phase === 'aim') {
+    if (G.charging) {
+      G.power += G.powDir * dt * 78;
+      if (G.power >= 100) { G.power = 100; G.powDir = -1; }
+      if (G.power <= 0) { G.power = 0; G.powDir = 1; }
+    }
+    updateAimVisual();
+    const yaw = totalYaw();
+    camTarget.set(-Math.sin(yaw) * 8.5, G.course.teeH + 2.3, Math.cos(yaw) * 8.5);
+    camera.position.lerp(camTarget, 0.12);
+    camera.lookAt(Math.sin(yaw) * 10, G.course.teeH + 1.0, -Math.cos(yaw) * 10);
+  } else if (G.phase === 'swing') {
+    advanceSwing(dt);
+    const yaw2 = totalYaw();
+    camera.position.lerp(new THREE.Vector3(-Math.sin(yaw2) * 8.5, G.course.teeH + 2.3, Math.cos(yaw2) * 8.5), 0.1);
+    camera.lookAt(Math.sin(yaw2) * 10, G.course.teeH + 1.0, -Math.cos(yaw2) * 10);
+  } else if (G.phase === 'flight') {
+    if (G.swingT >= 0) advanceSwing(dt); // finish the follow-through as the ball flies
+    // huge swarm: step each ball at a divided rate with a multiplied dt —
+    // the eye cannot tell, and the physics bill drops with the swarm size.
+    // Flying balls divide hardest (their checks are swept, so big steps
+    // stay honest); rolling balls divide gently (cup capture is a
+    // distance check and must not be jumped over).
+    if (performance.now() - (G.flightReal || 0) > 90000) {
+      for (const b of balls) if (!b.ob && (b.state === 'fly' || b.state === 'roll')) { b.state = 'stop'; b.vx = 0; b.vz = 0; }
+    }
+    const nB = balls.length;
+    const flyDiv = nB > 6000 ? 6 : nB > 1500 ? 4 : nB > 300 ? 2 : 1;
+    const rollDiv = nB > 300 ? 2 : 1;
+    G.frame = (G.frame || 0) + 1;
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
+      const div = b.state === 'fly' ? flyDiv : rollDiv;
+      if (div > 1 && ((i + G.frame) % div)) continue;
+      stepBall(b, Math.min(dt * div, b.state === 'fly' ? 0.1 : 0.066));
+    }
+    const h0 = balls[0];
+    if (h0 && !G.obEvent && h0.state === 'fly' && Math.abs(h0.x) > 26) G.obEvent = true; // way OB: past the tree line
+    // peak snapshot, throttled: a full-canvas PNG encode on EVERY new
+    // peak was the multiplication-cascade stutter — at most ~1 per 0.7s,
+    // and only when the swarm grew meaningfully
+    if (balls.length > G.peak) {
+      G.peak = balls.length; updateHud();
+      const now = performance.now();
+      if (now - snapT > 700 && balls.length >= snapCount * 1.2) { snapT = now; snapCount = balls.length; takeSnapshot(); }
+    }
+    syncBallMesh();
+    // trail for hero ball
+    const hero = balls[0];
+    if (hero && hero.state === 'fly') {
+      trailPts.push(hero.x, hero.y, hero.z);
+      if (trailPts.length > TRAIL_N * 3) trailPts.splice(0, trailPts.length - TRAIL_N * 3);
+      for (let i = 0; i < TRAIL_N * 3; i++) trailPos[i] = trailPts[Math.min(i, trailPts.length - 1)] || 0;
+      trailGeo.attributes.position.needsUpdate = true;
+      trailGeo.setDrawRange(0, Math.max(2, trailPts.length / 3));
+    }
+    // camera follows centroid of live balls; once the action reaches the
+    // green, the hole becomes the centre of the frame
+    let cx = 0, cy = 0, cz = 0, n = 0, onGrn = false;
+    for (const b of balls) { if (b.state === 'fly' || b.state === 'roll') { cx += b.x; cy += b.y; cz += b.z; n++; if (onGreen(b.x, b.z)) onGrn = true; } }
+    if ((G.obStage === 1 || G.obStage === 2) && balls[0]) {
+      // ojisan performance: frame the ball and the old man
+      const b = balls[0];
+      const dx = b.x - CUP.x, dz = b.z - CUP.z, d = Math.hypot(dx, dz) || 1;
+      camTarget.set(b.x + (dx / d) * 6.5, b.y + 2.8, b.z + (dz / d) * 6.5);
+      camera.position.lerp(camTarget, 0.08);
+      camLook.lerp(new THREE.Vector3(b.x, b.y + 0.3, b.z), 0.12);
+      camera.lookAt(camLook);
+    } else if (n) {
+      cx /= n; cy /= n; cz /= n;
+      if (!G.greenCam && onGrn) G.greenCam = true;
+      if (G.greenCam) {
+        // once the hole is centred, the camera locks to a fixed pose and
+        // never shifts again for the rest of the shot
+        camTarget.set(CUP.x + 4.5, CUP.y + 6.5, CUP.z + 12.5);
+        camera.position.lerp(camTarget, 0.05);
+        camLook.lerp(new THREE.Vector3(CUP.x, CUP.y + 0.2, CUP.z), 0.12);
+        camera.lookAt(camLook);
+      } else {
+        camTarget.set(cx * 0.55, Math.max(cy + 5.5, groundH(cx * 0.55, cz + 12.5) + 3), cz + 12.5);
+        camera.position.lerp(camTarget, 0.06);
+        // smooth the look point too: the raw centroid jumps every time a ball
+        // stops and drops out of the average, which made the view stutter
+        camLook.lerp(new THREE.Vector3(cx, Math.max(0.4, cy - 0.5), cz), 0.09);
+        camera.lookAt(camLook);
+      }
+    }
+    G.flightT += dt;
+    if (G.flightT > 45) for (const b of balls) if (b.state === 'roll' && !b.ob) b.state = 'stop';
+    if (G.obStage === 1 || G.obStage === 2) stepOjisan(dt);
+    if (allDone()) {
+      if (G.obStage === 0 && G.obEvent && balls[0] && balls[0].state === 'stop') startOjisan(); // only once every ball has properly stopped
+      else if (G.obStage === 3) G.obStage = 4; // the ojisan's ball just dropped
+      if (G.obStage === 0 || G.obStage === 4) {
+        if (!G.doneReal) G.doneReal = performance.now();
+        G.settleT += dt;
+        if (G.settleT > 1.1 || performance.now() - G.doneReal > 1500) { takeSnapshot(); showResult(); } // real-time arm: at slideshow frame rates the result must not wait on frame count
+      } else { G.settleT = 0; G.doneReal = 0; }
+    }
+    else { G.settleT = 0; G.doneReal = 0; }
+  } else {
+    camera.lookAt(camera.position.x * 0.9, G.course.teeH + 1.0, camera.position.z - 14);
+  }
+  renderer.render(scene, camera);
+}
+$('nameIn').value = storeGetS('golf_name') || '';
+buildClubBar();
+setupCourse({ teeH: 0, cupH: 0, dist: 120, cupX: 0 });
+showTitle();
+animate();
+if (new URLSearchParams(location.search).has('dbg')) {
+  window.__G = { G, startGame, showResult, showTitle, launchBall, balls, gates, gGates, stepBall, takeSnapshot, shareText, buildShareImage, addBall, allDone, CLUBS, selectClub, startCharge, releaseShot, startSwing, rollWind, windText, GATE_R, GGATE_R, groundH, setupCourse, BALL_R, CUP, get ballMesh() { return ballMesh; }, get shadowMesh() { return shadowMesh; }, treesArr, applySwingPose, golfer, ojisan, startOjisan, applyOjisanPose, get hioPlayers() { return hioPlayers; }, get snapLocked() { return snapLocked; }, get snapshot() { return snapshot; }, camera, scene, renderer, hazardAt };
+}
+</script>
+</body>
+</html>
