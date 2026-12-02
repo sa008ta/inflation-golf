@@ -163,9 +163,9 @@ function cleanName(s, fallback) {
 const sanitizeName = cleanName;
 
 /* ---------- ranking (Google Forms + Sheets) ---------- */
-const RANK_FORM = '1FAIpQLScASaGY_UZrMDHeJKNmhhHqvfqQixZl8vKMj-m1kMX546yuUg';
-const RANK_ENT = { name: 'entry.129851926', score: 'entry.1773283709', pid: 'entry.967647644', date: 'entry.516432420' };
-const RANK_SHEET = '1K44iGEMCudgI2Sd88J3eKD_UpA5qBc7UtKQy1XhVHIA';
+const RANK_FORM = '1FAIpQLSfg014s1zmFoHErOhKm1PYxIxOU8rupPxtNJsU6iT9gZtJENg';
+const RANK_ENT = { name: 'entry.153392066', score: 'entry.1570297972', pid: 'entry.682284286', date: 'entry.228669543' };
+const RANK_SHEET = '1in8KXPsXTP9LT2Qhwd_taquaEbGgorJVYZ3UniOxdlA';
 function formPost(url, data) {
   try {
     fetch(url, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: data.toString() }).catch(() => {});
@@ -742,7 +742,12 @@ function hazardAt(x, z) {
 
 /* ---------- balls ---------- */
 const BALL_R = 0.15;
-// no ball cap: the instanced meshes grow (doubling) as far as balls go
+// live-simulated balls stop at LIVE_CAP: past it, gate multiplications ride
+// on the parent ball as weight (b.w) instead of spawning real balls, so the
+// count and the score can climb to 10M and beyond while memory stays flat.
+// A weighted ball's clones share its fate exactly — that is the trade that
+// makes an unbounded count possible at all.
+const LIVE_CAP = 200000;
 let ballCap = 512;
 const ballGeo = new THREE.SphereGeometry(BALL_R, 10, 8);
 const ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 });
@@ -758,50 +763,80 @@ function makeInst(geo, mat) {
 let ballMesh = makeInst(ballGeo, ballMat);
 let shadowMesh = makeInst(shadGeo, shadMat);
 const ballGeoLow = new THREE.SphereGeometry(BALL_R, 7, 5); // swarm geometry: past a few thousand balls the spheres are a few px each — fewer segments, same look
+const ballGeoTiny = new THREE.SphereGeometry(BALL_R, 5, 4); // extreme swarm: past ~65k balls each ball is 1-2 px — triangles are the budget
 function growBallMeshes() {
   const oldB = ballMesh, oldS = shadowMesh;
   ballCap *= 2;
-  ballMesh = makeInst(ballCap > 4096 ? ballGeoLow : ballGeo, ballMat);
+  ballMesh = makeInst(ballCap > 65536 ? ballGeoTiny : ballCap > 4096 ? ballGeoLow : ballGeo, ballMat);
   shadowMesh = makeInst(shadGeo, shadMat);
   ballMesh.instanceMatrix.array.set(oldB.instanceMatrix.array.subarray(0, balls.length * 16));
   shadowMesh.instanceMatrix.array.set(oldS.instanceMatrix.array.subarray(0, balls.length * 16));
   scene.remove(oldB); scene.remove(oldS);
   oldB.dispose(); oldS.dispose();
-  syncBallMesh(); // the rebuilt mesh must tell the truth immediately, whatever the phase
+  syncBallMesh(true); // the rebuilt mesh must tell the truth immediately, whatever the phase
 }
 const balls = [];
 const _m4 = new THREE.Matrix4();
 const _q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
 const _s1 = new THREE.Vector3(1, 1, 1), _s0 = new THREE.Vector3(0.001, 0.001, 0.001), _p = new THREE.Vector3();
-function addBall(x, y, z, vx, vy, vz, hitSet) {
+function addBall(x, y, z, vx, vy, vz, hitMask) {
   if (balls.length >= ballCap) growBallMeshes();
-  const b = { x, y, z, vx, vy, vz, state: 'fly', gates: hitSet || new Set(), sinkT: 0, sinkBase: 0 };
+  // gate history is a 21-bit mask (air gates 0-10, ground gates 11-20), NOT a
+  // Set: at a million balls a Set per ball (copied on every gate spawn) is
+  // hundreds of MB of GC churn and the tab dies — an int is free to copy
+  const b = { x, y, z, vx, vy, vz, state: 'fly', gm: hitMask | 0, w: 1, sinkT: 0, sinkBase: 0 };
   balls.push(b);
-  if (balls.length > G.peak) G.peak = balls.length;
+  if (balls.length === 1) G.totalW = 1; // list was cleared: the count restarts with this ball
+  else G.totalW = (G.totalW || 1) + 1;
+  if (G.totalW > G.peak) G.peak = G.totalW;
   return b;
 }
 let snapT = 0, snapCount = 0;
 let lastSyncN = -1;
-function syncBallMesh() {
-  lastSyncN = balls.length;
-  const shad = balls.length < 60; // blob shadows off once the swarm gets big (same trick as tennis)
-  for (let i = 0; i < balls.length; i++) {
+let syncWritten = 0; // indices whose matrix in the CURRENT meshes is already valid
+function syncBallMesh(forceFull) {
+  const n = balls.length;
+  lastSyncN = n;
+  if (n < syncWritten) syncWritten = 0; // ball list was reset: indices are reused, nothing is valid
+  const attr = ballMesh.instanceMatrix, arr = attr.array;
+  const ranges = [];
+  let wrote = 0, rangeStart = -1;
+  for (let i = 0; i < n; i++) {
     const b = balls[i];
-    _m4.makeTranslation(b.x, b.y, b.z);
-    ballMesh.setMatrixAt(i, _m4);
-    if (shad) {
+    // a settled ball never moves again: its matrix is written once and then
+    // skipped forever. Near a million balls the old code recomposed AND
+    // re-uploaded every matrix every frame (64MB/frame) — that, plus a Set
+    // per ball, is what killed tabs.
+    const settled = b.state === 'stop' || ((b.state === 'in' || b.state === 'out') && b.sinkT >= 1);
+    if (!forceFull && settled && i < syncWritten) { if (rangeStart >= 0) { ranges.push([rangeStart, i]); rangeStart = -1; } continue; }
+    const o = i * 16;
+    if (forceFull || i >= syncWritten) { arr[o] = 1; arr[o + 1] = 0; arr[o + 2] = 0; arr[o + 3] = 0; arr[o + 4] = 0; arr[o + 5] = 1; arr[o + 6] = 0; arr[o + 7] = 0; arr[o + 8] = 0; arr[o + 9] = 0; arr[o + 10] = 1; arr[o + 11] = 0; arr[o + 15] = 1; }
+    arr[o + 12] = b.x; arr[o + 13] = b.y; arr[o + 14] = b.z;
+    if (rangeStart < 0) rangeStart = i;
+    wrote++;
+  }
+  if (rangeStart >= 0) ranges.push([rangeStart, n]);
+  if (n > syncWritten) syncWritten = n;
+  ballMesh.count = n;
+  if (forceFull || wrote > n * 0.5) {
+    attr.needsUpdate = true; // most of the field moved: one full upload is cheaper than hundreds of ranges
+  } else if (ranges.length) {
+    for (const [s, e] of ranges) attr.addUpdateRange(s * 16, (e - s) * 16);
+    attr.needsUpdate = true; // version bump so the renderer consumes the ranges (partial upload only)
+  }
+  const shad = n < 60; // blob shadows off once the swarm gets big (same trick as tennis)
+  shadowMesh.count = shad ? n : 0;
+  if (shad) {
+    for (let i = 0; i < n; i++) {
+      const b = balls[i];
       _p.set(b.x, groundH(b.x, b.z) + 0.03, b.z);
       _m4.compose(_p, _q, (b.state === 'in' || b.state === 'out') ? _s0 : _s1);
       shadowMesh.setMatrixAt(i, _m4);
     }
+    shadowMesh.instanceMatrix.needsUpdate = true;
   }
-  ballMesh.count = balls.length;
-  shadowMesh.count = shad ? balls.length : 0;
-  ballMesh.instanceMatrix.needsUpdate = true;
-  shadowMesh.instanceMatrix.needsUpdate = true;
   // dynamic resolution: trade pixels for frames as the count climbs
-  const n = balls.length;
-  const pr = n > 800 ? 0.75 : n > 400 ? 1 : n > 150 ? 1.25 : Math.min(devicePixelRatio, 2);
+  const pr = n > 50000 ? 0.5 : n > 800 ? 0.75 : n > 400 ? 1 : n > 150 ? 1.25 : Math.min(devicePixelRatio, 2);
   if (pr !== curPR) { curPR = pr; renderer.setPixelRatio(pr); }
 }
 let curPR = Math.min(devicePixelRatio, 2);
@@ -834,7 +869,7 @@ const G = {
   wind: { x: 0, z: 0, speed: 0, ang: 0 },
   charging: false, powDir: 1,
   swingT: -1, launched: false,
-  inCount: 0, peak: 1, gatesHitList: [],
+  inCount: 0, peak: 1, totalW: 1, peakSeen: 1, gatesHitList: [],
   settleT: 0, flightT: 0, resultShown: false, greenCam: false,
   obEvent: false, ojisanIn: false, obStage: 0, obT: 0, obLaunched: false, obFrom: null, obTo: null, obSnapped: false,
   name: 'NONAME',
@@ -999,7 +1034,7 @@ function launchBall() {
   G.greenCam = false;
   document.body.classList.add('flying');
   trailPts = [];
-  G.inCount = 0; G.peak = 1; G.gatesHitList = [];
+  G.inCount = 0; G.peak = 1; G.totalW = 1; G.peakSeen = 1; G.gatesHitList = [];
   G.flightT = 0; G.flightReal = performance.now();
   G.obEvent = false; G.ojisanIn = false; G.obStage = 0; G.obT = 0; G.obLaunched = false; G.obSnapped = false;
   snapLocked = false;
@@ -1010,7 +1045,7 @@ function launchBall() {
   sfx.hit();
 }
 function updateHud() {
-  $('hudBalls').textContent = balls.length;
+  $('hudBalls').textContent = G.totalW || balls.length;
   $('hudIn').textContent = G.inCount;
 }
 function onGreen(x, z) { const dx = x - CUP.x, dz = z - CUP.z; return dx * dx + dz * dz < GREEN_R * GREEN_R; }
@@ -1073,8 +1108,8 @@ function collideTrees(b) {
   }
 }
 let lastHudT = 0;
-function applyGate(b, gt, key) {
-  b.gates.add(key);
+function applyGate(b, gt, bit) {
+  b.gm |= (1 << bit);
   gt.flashT = 0.6;
   G.gatesHitList.push(gt.label);
   // a whole swarm can cross in one frame: one label pop per gate per
@@ -1088,9 +1123,13 @@ function applyGate(b, gt, key) {
   }
   sfx.gate();
   if (gt.type === 'mul') {
-    for (let i = 0; i < gt.v - 1; i++) addBall(b.x, b.y, b.z, b.vx + rand(-1.1, 1.1), b.vy + rand(-0.9, 0.9), b.vz + rand(-0.7, 0.7), new Set(b.gates));
+    let want = gt.v - 1, spawned = 0;
+    while (spawned < want && balls.length < LIVE_CAP) { addBall(b.x, b.y, b.z, b.vx + rand(-1.1, 1.1), b.vy + rand(-0.9, 0.9), b.vz + rand(-0.7, 0.7), b.gm); spawned++; }
+    if (spawned < want) { b.w += want - spawned; G.totalW += want - spawned; if (G.totalW > G.peak) G.peak = G.totalW; }
   } else {
-    for (let i = 0; i < gt.v; i++) addBall(b.x, b.y, b.z, b.vx + rand(-1.3, 1.3), b.vy + rand(-0.8, 1.2), b.vz + rand(-0.7, 0.7), new Set(b.gates));
+    let want = gt.v, spawned = 0;
+    while (spawned < want && balls.length < LIVE_CAP) { addBall(b.x, b.y, b.z, b.vx + rand(-1.3, 1.3), b.vy + rand(-0.8, 1.2), b.vz + rand(-0.7, 0.7), b.gm); spawned++; }
+    if (spawned < want) { b.w += want - spawned; G.totalW += want - spawned; if (G.totalW > G.peak) G.peak = G.totalW; }
   }
   if (now - lastHudT > 100) { lastHudT = now; updateHud(); }
 }
@@ -1113,7 +1152,7 @@ function stepBall(b, dt) {
     // air gates (crossing the ring plane while moving -z)
     if (!b.ob && b.vz < 0) {
       for (let gi = 0; gi < gates.length; gi++) {
-        if (b.gates.has(gi)) continue;
+        if (b.gm & (1 << gi)) continue;
         const gt = gates[gi];
         if (prevZ > gt.z && b.z <= gt.z) {
           const dx = b.x - gt.x, dy = b.y - gt.y;
@@ -1140,7 +1179,7 @@ function stepBall(b, dt) {
     // cup capture
     const dx = b.x - CUP.x, dz = b.z - CUP.z;
     if (dx * dx + dz * dz < 0.40 * 0.40) {
-      if (sp < 7.5) { b.state = 'in'; b.sinkT = 0; b.sinkBase = CUP.y + BALL_R; b.vx = 0; b.vz = 0; b.x = CUP.x; b.z = CUP.z; G.inCount++; if (b.ob) G.ojisanIn = true; sfx.cup(); updateHud(); return; }
+      if (sp < 7.5) { b.state = 'in'; b.sinkT = 0; b.sinkBase = CUP.y + BALL_R; b.vx = 0; b.vz = 0; b.x = CUP.x; b.z = CUP.z; G.inCount += b.w; if (b.ob) G.ojisanIn = true; sfx.cup(); updateHud(); return; }
     }
     if (b.ob) { // his ball rolls true: guided gently at the cup until it drops
       const d2 = Math.hypot(dx, dz);
@@ -1186,11 +1225,10 @@ function stepBall(b, dt) {
   if (!b.ob && (b.state === 'fly' || b.state === 'roll')) {
     if (b.y < 7.5 && b.y - groundH(b.x, b.z) < 1.3) { // y guard: high fliers skip the groundH call entirely
       for (let gj = 0; gj < gGates.length; gj++) {
-        const key = 'g' + gj;
-        if (b.gates.has(key)) continue;
+        if (b.gm & (1 << (11 + gj))) continue;
         const gt = gGates[gj];
         const dx = b.x - gt.x, dz = b.z - gt.z;
-        if (dx * dx + dz * dz < GGATE_R * GGATE_R) applyGate(b, gt, key);
+        if (dx * dx + dz * dz < GGATE_R * GGATE_R) applyGate(b, gt, 11 + gj);
       }
     }
   }
@@ -1438,12 +1476,23 @@ function animate() {
     // Flying balls divide hardest (their checks are swept, so big steps
     // stay honest); rolling balls divide gently (cup capture is a
     // distance check and must not be jumped over).
-    if (performance.now() - (G.flightReal || 0) > 90000) {
-      for (const b of balls) if (!b.ob && (b.state === 'fly' || b.state === 'roll')) { b.state = 'stop'; b.vx = 0; b.vz = 0; }
+    // safety stop: guarantees the round ends even if some ball creeps
+    // forever. But a ball still rolling near the cup can still drop —
+    // stopping it here is what used to truncate players' counts mid-swarm
+    // (a 6.28M-ball round ended at 47,107 in). Near-cup rollers always
+    // finish; a later hard stop ends everything regardless.
+    const realMs = performance.now() - (G.flightReal || 0);
+    if (realMs > 90000) {
+      const hard = realMs > 240000;
+      for (const b of balls) {
+        if (b.ob || (b.state !== 'fly' && b.state !== 'roll')) continue;
+        if (!hard && b.state === 'roll') { const dx = b.x - CUP.x, dz = b.z - CUP.z; if (dx * dx + dz * dz < 225) continue; }
+        b.state = 'stop'; b.vx = 0; b.vz = 0;
+      }
     }
     const nB = balls.length;
-    const flyDiv = nB > 6000 ? 6 : nB > 1500 ? 4 : nB > 300 ? 2 : 1;
-    const rollDiv = nB > 300 ? 2 : 1;
+    const flyDiv = nB > 200000 ? 24 : nB > 50000 ? 12 : nB > 6000 ? 6 : nB > 1500 ? 4 : nB > 300 ? 2 : 1;
+    const rollDiv = nB > 50000 ? 8 : nB > 5000 ? 4 : nB > 300 ? 2 : 1;
     G.frame = (G.frame || 0) + 1;
     for (let i = 0; i < balls.length; i++) {
       const b = balls[i];
@@ -1456,8 +1505,8 @@ function animate() {
     // peak snapshot, throttled: a full-canvas PNG encode on EVERY new
     // peak was the multiplication-cascade stutter — at most ~1 per 0.7s,
     // and only when the swarm grew meaningfully
-    if (balls.length > G.peak) {
-      G.peak = balls.length; updateHud();
+    if (G.peak > G.peakSeen) {
+      G.peakSeen = G.peak; updateHud();
       const now = performance.now();
       if (now - snapT > 700 && balls.length >= snapCount * 1.2) { snapT = now; snapCount = balls.length; takeSnapshot(); }
     }
@@ -1503,7 +1552,11 @@ function animate() {
       }
     }
     G.flightT += dt;
-    if (G.flightT > 45) for (const b of balls) if (b.state === 'roll' && !b.ob) b.state = 'stop';
+    if (G.flightT > 45) for (const b of balls) {
+      if (b.state !== 'roll' || b.ob) continue;
+      if (G.flightT <= 150) { const dx = b.x - CUP.x, dz = b.z - CUP.z; if (dx * dx + dz * dz < 225) continue; } // near the cup: let it finish, never truncate the count
+      b.state = 'stop';
+    }
     if (G.obStage === 1 || G.obStage === 2) stepOjisan(dt);
     if (allDone()) {
       if (G.obStage === 0 && G.obEvent && balls[0] && balls[0].state === 'stop') startOjisan(); // only once every ball has properly stopped
@@ -1526,7 +1579,7 @@ setupCourse({ teeH: 0, cupH: 0, dist: 120, cupX: 0 });
 showTitle();
 animate();
 if (new URLSearchParams(location.search).has('dbg')) {
-  window.__G = { G, startGame, showResult, showTitle, launchBall, balls, gates, gGates, stepBall, takeSnapshot, shareText, buildShareImage, addBall, allDone, CLUBS, selectClub, startCharge, releaseShot, startSwing, rollWind, windText, GATE_R, GGATE_R, groundH, setupCourse, BALL_R, CUP, get ballMesh() { return ballMesh; }, get shadowMesh() { return shadowMesh; }, treesArr, applySwingPose, golfer, ojisan, startOjisan, applyOjisanPose, get hioPlayers() { return hioPlayers; }, get snapLocked() { return snapLocked; }, get snapshot() { return snapshot; }, camera, scene, renderer, hazardAt };
+  window.__G = { G, startGame, showResult, showTitle, launchBall, balls, gates, gGates, stepBall, takeSnapshot, shareText, buildShareImage, addBall, allDone, CLUBS, selectClub, startCharge, releaseShot, startSwing, rollWind, windText, GATE_R, GGATE_R, groundH, setupCourse, BALL_R, CUP, get ballMesh() { return ballMesh; }, get shadowMesh() { return shadowMesh; }, treesArr, applySwingPose, golfer, ojisan, startOjisan, applyOjisanPose, get hioPlayers() { return hioPlayers; }, get snapLocked() { return snapLocked; }, get snapshot() { return snapshot; }, camera, scene, renderer, hazardAt, LIVE_CAP };
 }
 </script>
 </body>
