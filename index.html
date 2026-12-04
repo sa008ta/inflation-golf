@@ -162,59 +162,40 @@ function cleanName(s, fallback) {
 }
 const sanitizeName = cleanName;
 
-/* ---------- ranking (Google Forms + Sheets) ---------- */
-const RANK_FORM = '1FAIpQLSfg014s1zmFoHErOhKm1PYxIxOU8rupPxtNJsU6iT9gZtJENg';
-const RANK_ENT = { name: 'entry.153392066', score: 'entry.1570297972', pid: 'entry.682284286', date: 'entry.228669543' };
-const RANK_SHEET = '1in8KXPsXTP9LT2Qhwd_taquaEbGgorJVYZ3UniOxdlA';
-function formPost(url, data) {
+/* ---------- ranking (Supabase) ---------- */
+const SB_URL = 'https://nxgrnpacdfvjmjkdevyp.supabase.co';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im54Z3JucGFjZGZ2am1qa2RldnlwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYyNDQ4OTksImV4cCI6MjExMTgyMDg5OX0._LknOqCYTJqqvtnSyjoL2l04yoSg1w3GHyh-wbYRDtk';
+const SB_GAME = 'golf';
+function sbSubmit(game, name, score) {
   try {
-    fetch(url, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: data.toString() }).catch(() => {});
+    fetch(SB_URL + '/rest/v1/rpc/submit_score', { method: 'POST', keepalive: true, headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_game: game, p_pid: playerId(), p_name: name, p_score: score }) }).catch(() => {});
   } catch (e) {}
 }
 function submitScore(name, score) {
-  if (RANK_FORM.indexOf('TBD') === 0) return;
-  const data = new URLSearchParams();
-  data.append(RANK_ENT.name, name);
-  data.append(RANK_ENT.score, String(score));
-  data.append(RANK_ENT.pid, playerId());
-  data.append(RANK_ENT.date, new Date().toISOString().slice(0, 10));
-  formPost('https://docs.google.com/forms/d/e/' + RANK_FORM + '/formResponse', data);
+  sbSubmit(SB_GAME, name, score);
   storeSetS('golf_sub', String(score));
 }
-// hole-in-one achievers are recorded as score -1 rows (never a ranking score);
-// the ranking counts the distinct pids carrying one
+// hole-in-one achievers are recorded once per player under their own game key
+// (never a ranking score); the ranking counts those rows
 let hioPlayers = 0;
 function submitHio() {
-  if (RANK_FORM.indexOf('TBD') === 0) return;
   if (storeGetS('golf_hio')) return;
   storeSetS('golf_hio', '1');
-  const data = new URLSearchParams();
-  data.append(RANK_ENT.name, G.name);
-  data.append(RANK_ENT.score, '-1');
-  data.append(RANK_ENT.pid, playerId());
-  data.append(RANK_ENT.date, new Date().toISOString().slice(0, 10));
-  formPost('https://docs.google.com/forms/d/e/' + RANK_FORM + '/formResponse', data);
+  sbSubmit('golf_hio', G.name, 1);
 }
+let myDbScore = null; // my best as stored in the DB (null = no row), for verify-resend
 async function fetchRanking() {
-  if (RANK_SHEET.indexOf('TBD') === 0) return [];
   try {
-    const url = 'https://docs.google.com/spreadsheets/d/' + RANK_SHEET + '/gviz/tq?tqx=out:json&nocache=' + Date.now();
-    const txt = await (await fetch(url)).text();
-    const json = JSON.parse(txt.substring(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
-    const best = new Map();
-    const hio = new Set();
-    for (const r of (json.table.rows || [])) {
-      const c = r.c || [];
-      const name = c[1] && c[1].v != null ? String(c[1].v) : 'NONAME';
-      const score = c[2] && c[2].v != null ? parseFloat(c[2].v) : NaN;
-      const pid = c[3] && c[3].v != null ? String(c[3].v) : '';
-      if (!pid || pid === 'pid' || isNaN(score)) continue;
-      if (score === -1) { hio.add(pid); continue; } // hole-in-one achiever marker, not a score
-      if (score < 0) continue;
-      if (!best.has(pid) || score > best.get(pid).score) best.set(pid, { name, score });
-    }
-    hioPlayers = hio.size;
-    return [...best.values()].sort((a, b) => b.score - a.score).slice(0, 20);
+    const h = { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY };
+    const top = await (await fetch(SB_URL + '/rest/v1/scores?game=eq.' + SB_GAME + '&select=name,score,pid&order=score.desc&limit=20', { headers: h })).json();
+    const mine = await (await fetch(SB_URL + '/rest/v1/scores?game=eq.' + SB_GAME + '&pid=eq.' + encodeURIComponent(playerId()) + '&select=score', { headers: h })).json();
+    myDbScore = (mine && mine.length) ? Number(mine[0].score) : null;
+    try {
+      const hr = await fetch(SB_URL + '/rest/v1/scores?game=eq.golf_hio&select=pid', { method: 'HEAD', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, Prefer: 'count=exact' } });
+      const tot = parseInt(((hr.headers.get('content-range') || '').split('/')[1] || ''), 10);
+      if (!isNaN(tot)) hioPlayers = tot;
+    } catch (e) {}
+    return (top || []).map(r => ({ name: r.name, score: Number(r.score) }));
   } catch (e) { return []; }
 }
 
@@ -1334,13 +1315,9 @@ async function loadRanking() {
   const hioLine = '<div class="rrow"><span>ホールインワン達成者</span><b>' + hioPlayers + '人</b></div>';
   if (!rows.length) { list.innerHTML = hioLine + 'まだ記録がありません'; }
   else list.innerHTML = hioLine + rows.map((r, i) => '<div class="rrow"><span>' + (i + 1) + '. ' + r.name + '</span><b>' + r.score + '個</b></div>').join('');
-  // verify-resend: my sheet-missing best gets reposted
+  // verify-resend: my DB-missing best gets reposted
   const best = storeGetN('golf_best', 0);
-  if (best > 0 && RANK_FORM.indexOf('TBD') !== 0) {
-    const mine = rows.some(r => r.score === best && r.name === G.name);
-    const sub = parseFloat(storeGetS('golf_sub') || 'NaN');
-    if (!mine && (isNaN(sub) || best > sub)) submitScore(G.name, best);
-  }
+  if (best > 0 && (myDbScore === null || myDbScore < best)) submitScore(G.name, best);
 }
 
 /* ---------- share ---------- */
